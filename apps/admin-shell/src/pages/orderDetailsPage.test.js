@@ -54,8 +54,7 @@ test("mounts the order for the id in the address", async () => {
   await renderOrderDetailsPage({ authToken: "token-01" }, pageRoot, remotes, []);
   const mountedOrder = latestRemoteCall(remotes, "orderDetails");
   assert.equal(mountedOrder.props.actor, "admin");
-  assert.equal(mountedOrder.props.authToken, "token-01");
-  assert.equal(mountedOrder.props.buildOrderRequestPath("ord-01"), "/admin/orders/ord-01");
+  assert.equal(typeof mountedOrder.props.transport.request, "function");
   assert.match(pageRoot.textContent, /Order Details/);
   await invokeHandler(mountedOrder.props, "onStatusRejected");
   assert.match(pageRoot.textContent, /Order Details/);

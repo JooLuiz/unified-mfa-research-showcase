@@ -131,7 +131,8 @@ function createExportCommand(fileName) {
       const response = await fetch(`${apiBaseUrl}/exports/${encodeURIComponent(outcome.jobId)}/download`, {
         headers: bearerHeaders(authToken),
       });
-      await downloadCsvFile(response, fileName);
+      const csvText = response.ok ? await response.text() : null;
+      await downloadCsvFile(csvText, fileName);
     },
   };
 }

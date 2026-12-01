@@ -2,7 +2,8 @@
  * Verifies a rejected account refresh signs the admin out.
  * Role: Locks the session outcomes of the admin auth helpers.
  * Not in this file: The login form.
- * Key dependencies: node:test; src/utils/authActions.js; test/support/loadAppModule.js.
+ * Key dependencies: node:test; src/utils/authActions.js; test/support/loadAppModule.js;
+ *   test/support/createRecordingTransport.js.
  * See also: src/utils/authActions.js.
  */
 
@@ -10,6 +11,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import "../../../../test/support/installBrowserGlobals.js";
 import { loadAppModule } from "../../../../test/support/loadAppModule.js";
+import { createRecordingTransport } from "../../../../test/support/createRecordingTransport.js";
+
+const { installShellTransport, shellTransport: originalShellTransport } = await loadAppModule(
+  new URL("../events/eventBus.js", import.meta.url).href,
+);
 
 const {
   consumePostLoginRedirect,
@@ -22,7 +28,6 @@ const {
 } = await loadAppModule(new URL("./authActions.js", import.meta.url).href);
 
 test("a rejected account refresh signs the admin out, and a failed refresh keeps the previous user", async () => {
-  const originalFetch = globalThis.fetch;
   const originalWarn = console.warn;
   console.warn = () => {};
   const appState = {
@@ -41,24 +46,21 @@ test("a rejected account refresh signs the admin out, and a failed refresh keeps
 
   appState.authToken = "token-01";
   appState.currentUser = { id: "admin-01", role: "admin", fullName: "Alice" };
-  globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({}) });
+  installShellTransport(createRecordingTransport({ requestReply: { ok: false, code: "unauthorized" } }));
   try {
     await refreshCurrentUserFromApi(appState);
     assert.equal(isAdminAuthenticated(appState), false);
 
     appState.authToken = "token-01";
     appState.currentUser = { id: "admin-01", role: "customer", fullName: "Alice" };
-    globalThis.fetch = async () => {
-      throw new Error("offline");
-    };
+    installShellTransport(createRecordingTransport({ requestReply: { ok: false, code: "network-error" } }));
     await refreshCurrentUserFromApi(appState);
     assert.equal(appState.currentUser.role, "customer");
     assert.equal(isAdminAuthenticated(appState), false);
 
-    globalThis.fetch = async () => ({
-      ok: true,
-      json: async () => ({ id: "admin-01", role: "admin", fullName: "Ada Byron" }),
-    });
+    installShellTransport(
+      createRecordingTransport({ requestReply: { ok: true, user: { id: "admin-01", role: "admin", fullName: "Ada Byron" } } }),
+    );
     await refreshCurrentUserFromApi(appState);
     assert.equal(appState.currentUser.fullName, "Ada Byron");
     assert.equal(isAdminAuthenticated(appState), true);
@@ -83,7 +85,7 @@ test("a rejected account refresh signs the admin out, and a failed refresh keeps
     rememberPostLoginRedirect("");
     assert.equal(consumePostLoginRedirect(), null);
   } finally {
-    globalThis.fetch = originalFetch;
+    installShellTransport(originalShellTransport);
     console.warn = originalWarn;
   }
 });

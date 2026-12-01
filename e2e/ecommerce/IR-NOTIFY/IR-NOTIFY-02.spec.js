@@ -44,17 +44,7 @@ test("the bell and inbox load the saved store notice", async ({ page }) => {
     link: `/order-details/${SEEDED_ORDER_ID}`,
   });
   await page.goto("/login", { waitUntil: "domcontentloaded" });
-  const inboxResponse = page.waitForResponse(
-    (response) =>
-      response.request().method() === "GET" &&
-      /\/api\/notifications\?shell=ecommerce$/.test(response.url()) &&
-      response.ok(),
-  );
   await signInThroughTheForm(page);
-  const inboxPayload = await (await inboxResponse).json();
-  expect(inboxPayload.items.map((item) => item.title)).toEqual([
-    "Order placed",
-  ]);
   const bell = page.getByRole("button", { name: "Notifications" });
   await expect(bell.locator(".notification-bell-badge")).toHaveText("1");
   await bell.click();

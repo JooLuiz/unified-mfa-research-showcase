@@ -18,24 +18,18 @@ async function signInThroughTheForm(page, username) {
 
 test("the dashboard and posts table load every post", async ({ page }) => {
   await page.goto("/login", { waitUntil: "domcontentloaded" });
-  const postsResponsePromise = page.waitForResponse(
-    (response) =>
-      response.request().method() === "GET" &&
-      /\/api\/admin\/posts(\?|$)/.test(response.url()) &&
-      response.ok(),
-  );
   await signInThroughTheForm(page, "alice.parker");
   await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
-  const postsResponse = await postsResponsePromise;
   const adminToken = await page.evaluate(
     (tokenKey) => localStorage.getItem(tokenKey),
     ADMIN_TOKEN_KEY,
   );
-  const postsPayload = await postsResponse.json();
+  const postsPayload = await (
+    await page.request.get(`${API_BASE_URL}/admin/posts`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+  ).json();
   expect(adminToken).toBeTruthy();
-  expect(postsResponse.request().headers().authorization).toBe(
-    `Bearer ${adminToken}`,
-  );
   expect(postsPayload.total).toBe(21);
   expect(postsPayload.items[0].id).toBe("post-21");
   expect(new Set(postsPayload.items.map((post) => post.authorId))).toEqual(

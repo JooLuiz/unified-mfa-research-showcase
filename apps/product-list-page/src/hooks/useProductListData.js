@@ -1,28 +1,35 @@
 /**
  * Data loading for the product list page.
- * Role: Owns category and product fetching with abort-aware lifecycle, honoring host-provided data.
+ * Role: Owns category and product reads, ignoring replies that arrive after a change or unmount,
+ *   and honoring host-provided data.
  * Not in this file: Filter state (src/hooks/useProductListFilters.js) or rendering.
- * Key dependencies: Mock data service via src/productListApi.js.
+ * Key dependencies: src/productListApi.js.
  * See also: src/ProductListView.js.
  */
 
-import { useEffect, useState } from "react";
-import { fetchCategories, fetchFilteredProducts } from "../productListApi";
+import { useEffect, useMemo, useState } from "react";
+import {
+  createProductListTransport,
+  loadCategories,
+  loadFilteredProducts,
+} from "../productListApi";
 
 /**
- * Loads categories and products, skipping fetches when the host provides the data.
+ * Loads categories and products, skipping reads when the host provides the data.
  *
  * @param {object} options - Hook options.
- * @param {string} options.apiBaseUrl - Mock API base URL.
+ * @param {string} options.apiBaseUrl - Mock API base URL for the page's own transport.
+ * @param {{ request: Function } | undefined} [options.transport] - Host transport; used instead of the page's own.
  * @param {Array | undefined} options.providedProducts - Host-provided products; disables product fetching when an array.
  * @param {Array | undefined} options.providedCategories - Host-provided categories; disables category fetching when an array.
  * @param {object} options.activeFilters - Normalized active filters driving the product query.
  * @param {string} options.activeSort - Active sort key driving the product query.
- * @returns {{ availableCategories: Array, fetchedProducts: Array, isFetchingProducts: boolean, productsLoadError: Error | null, hasProvidedProducts: boolean }} Loaded data and request state.
- * @sideEffects Performs HTTP requests aborted on unmount or dependency change.
+ * @returns {{ availableCategories: Array, fetchedProducts: Array, isFetchingProducts: boolean, productsLoadError: { code: string } | null, hasProvidedProducts: boolean }} Loaded data and request state.
+ * @sideEffects Sends catalog reads on mount and dependency change.
  */
 function useProductListData({
   apiBaseUrl,
+  transport,
   providedProducts,
   providedCategories,
   activeFilters,
@@ -39,6 +46,12 @@ function useProductListData({
   );
   const [isFetchingProducts, setIsFetchingProducts] = useState(false);
   const [productsLoadError, setProductsLoadError] = useState(null);
+  const readTransport = useMemo(() => {
+    if (transport) {
+      return transport;
+    }
+    return apiBaseUrl ? createProductListTransport(apiBaseUrl) : null;
+  }, [transport, apiBaseUrl]);
 
   useEffect(() => {
     if (hasProvidedCategories) {
@@ -46,30 +59,26 @@ function useProductListData({
       return undefined;
     }
 
-    if (!apiBaseUrl) {
+    if (!readTransport) {
       return undefined;
     }
-    const abortController = new AbortController();
-    fetchCategories(apiBaseUrl, abortController.signal)
-      .then((categoriesResponse) => {
-        if (!abortController.signal.aborted) {
-          setAvailableCategories(
-            Array.isArray(categoriesResponse) ? categoriesResponse : [],
-          );
-        }
-      })
-      .catch((error) => {
-        if (error.name === "AbortError") {
-          return;
-        }
+    let isActive = true;
+    loadCategories(readTransport).then((outcome) => {
+      if (!isActive) {
+        return;
+      }
+      if (!outcome.ok) {
         console.warn("useProductListData - categories error");
-        console.warn(error);
-      });
+        console.warn(outcome);
+        return;
+      }
+      setAvailableCategories(Array.isArray(outcome.categories) ? outcome.categories : []);
+    });
 
     return () => {
-      abortController.abort();
+      isActive = false;
     };
-  }, [apiBaseUrl, providedCategories, hasProvidedCategories]);
+  }, [readTransport, providedCategories, hasProvidedCategories]);
 
   useEffect(() => {
     if (hasProvidedProducts) {
@@ -79,45 +88,34 @@ function useProductListData({
       return undefined;
     }
 
-    if (!apiBaseUrl) {
+    if (!readTransport) {
       return undefined;
     }
-    const abortController = new AbortController();
+    let isActive = true;
     setIsFetchingProducts(true);
     setProductsLoadError(null);
 
-    fetchFilteredProducts(
-      apiBaseUrl,
-      activeFilters,
-      activeSort,
-      abortController.signal,
-    )
-      .then((productsResponse) => {
-        if (abortController.signal.aborted) {
-          return;
-        }
-        const nextProducts = Array.isArray(productsResponse?.items)
-          ? productsResponse.items
-          : [];
-        setFetchedProducts(nextProducts);
-        setIsFetchingProducts(false);
-      })
-      .catch((error) => {
-        if (error.name === "AbortError") {
-          return;
-        }
+    loadFilteredProducts(readTransport, activeFilters, activeSort).then((outcome) => {
+      if (!isActive) {
+        return;
+      }
+      if (outcome.ok) {
+        const items = outcome.products?.items;
+        setFetchedProducts(Array.isArray(items) ? items : []);
+      } else {
         console.warn("useProductListData - products error");
-        console.warn(error);
-        setProductsLoadError(error);
+        console.warn(outcome);
+        setProductsLoadError(outcome);
         setFetchedProducts([]);
-        setIsFetchingProducts(false);
-      });
+      }
+      setIsFetchingProducts(false);
+    });
 
     return () => {
-      abortController.abort();
+      isActive = false;
     };
   }, [
-    apiBaseUrl,
+    readTransport,
     providedProducts,
     hasProvidedProducts,
     activeFilters.searchQuery,

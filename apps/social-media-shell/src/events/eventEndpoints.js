@@ -56,7 +56,8 @@ function createSocialEndpoints() {
             `${apiBaseUrl}/exports/${encodeURIComponent(outcome.jobId)}/download`,
             { headers: bearerHeaders(authToken) },
           );
-          await downloadCsvFile(response, POSTS_EXPORT_FILE_NAME);
+          const csvText = response.ok ? await response.text() : null;
+          await downloadCsvFile(csvText, POSTS_EXPORT_FILE_NAME);
         },
       },
     },

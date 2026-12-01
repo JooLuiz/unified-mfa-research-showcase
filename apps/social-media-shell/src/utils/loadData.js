@@ -1,31 +1,33 @@
-import requestJson from "./requestJson";
-import { MOCK_API_BASE_URL } from "./constants";
+/**
+ * Loads the feed and catalog data the social shell renders.
+ * Role: Reads posts, banners, products, and showcases through the shell transport and stores them
+ *   on appState. The shell transport sends the session token, so the feed marks the viewer's likes.
+ * Not in this file: How the reads travel (src/events/eventBus.js shellTransport).
+ * Key dependencies: @shared/catalog-events; @shared/community-events; src/utils/requireOutcome.js.
+ * See also: src/main.js.
+ */
+
+import { requestBanners, requestProducts, requestShowcases } from "@shared/catalog-events";
+import { requestPosts } from "@shared/community-events";
+import { shellTransport } from "../events/eventBus";
+import requireOutcome from "./requireOutcome";
 
 async function loadMockData(appState) {
-  const postsRequestOptions = appState.authToken
-    ? { headers: { Authorization: `Bearer ${appState.authToken}` } }
-    : {};
-
-  const [
-    postsResponse,
-    bannersResponse,
-    productsResponse,
-    showcasesResponse,
-  ] = await Promise.all([
-    requestJson(`${MOCK_API_BASE_URL}/posts`, postsRequestOptions),
-    requestJson(`${MOCK_API_BASE_URL}/banners`),
-    requestJson(`${MOCK_API_BASE_URL}/products`),
-    requestJson(`${MOCK_API_BASE_URL}/showcases`),
+  const [postsPage, banners, productsPage, showcases] = await Promise.all([
+    requireOutcome(requestPosts(shellTransport), "posts"),
+    requireOutcome(requestBanners(shellTransport), "banners"),
+    requireOutcome(requestProducts(shellTransport), "products"),
+    requireOutcome(requestShowcases(shellTransport), "showcases"),
   ]);
 
-  appState.posts = postsResponse.items;
-  appState.banners = bannersResponse;
-  appState.products = productsResponse.items;
+  appState.posts = postsPage.items;
+  appState.banners = banners;
+  appState.products = productsPage.items;
   appState.productsById = appState.products.reduce((accumulator, product) => {
     accumulator[product.id] = product;
     return accumulator;
   }, {});
-  appState.showcases = showcasesResponse;
+  appState.showcases = showcases;
 }
 
 export default loadMockData;

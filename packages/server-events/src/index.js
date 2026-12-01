@@ -17,3 +17,4 @@ export { createFrameMessageEvents } from "./createFrameMessageEvents.js";
 export { createPageEvents } from "./createPageEvents.js";
 export { bearerHeaders, readAcceptedOutcome, readJsonOutcome } from "./eventEndpoints.js";
 export { downloadCsvFile } from "./downloadCsvFile.js";
+export { createResourceRead } from "./createResourceRead.js";

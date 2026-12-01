@@ -19,3 +19,4 @@ export {
   subscribeToAdminOrderStatusChanged,
   requestAdminOrderStatusChange,
 } from "./adminOrderStatusClient.js";
+export { requestOrder, requestOrders } from "./orderReads.js";

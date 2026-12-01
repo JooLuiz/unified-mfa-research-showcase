@@ -1,7 +1,8 @@
 const { test, expect } = require("../../fixtures");
 const { restoreMockData } = require("../../support/reset-mock-data");
+const { removeStoredUser } = require("../../support/edit-mock-data");
 
-// IR-SOCIAL-05 - A like the server rejects does not change the like count.
+// IR-SOCIAL-05 - A like the server rejects (the account no longer exists) does not change the like count.
 
 const USERNAME = "bruno.silva";
 const POST_TEXT =
@@ -11,26 +12,17 @@ test.beforeEach(() => {
   restoreMockData();
 });
 
+// This spec edits stored data, so later specs that do not reset it start from the seed.
+test.afterEach(() => {
+  restoreMockData();
+});
+
 async function signInThroughTheForm(page) {
   await page.goto("/login", { waitUntil: "domcontentloaded" });
   await page.getByLabel("Username or email").fill(USERNAME);
   await page.getByLabel("Password").fill("password123");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
-}
-
-async function rejectLike(page) {
-  await page.route("**/api/posts/*/like", async (route) => {
-    if (route.request().method() !== "POST") {
-      await route.continue();
-      return;
-    }
-    await route.fulfill({
-      status: 403,
-      contentType: "application/json",
-      body: "{}",
-    });
-  });
 }
 
 test("a like the server rejects does not change the like count", async ({
@@ -45,7 +37,7 @@ test("a like the server rejects does not change the like count", async ({
   });
   const likeButton = feedPost.getByRole("button", { name: "Like (1)" });
   await expect(likeButton).toBeVisible();
-  await rejectLike(page);
+  await removeStoredUser(USERNAME);
   await likeButton.click();
   await expect(likeButton).toBeVisible();
   await expect(

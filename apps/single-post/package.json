@@ -12,6 +12,7 @@
     "react-dom": "^18.3.1",
     "@shared/post-like-events": "*",
     "@shared/server-events": "*",
+    "@shared/community-events": "*",
     "event-mesh": "*"
   },
   "devDependencies": {

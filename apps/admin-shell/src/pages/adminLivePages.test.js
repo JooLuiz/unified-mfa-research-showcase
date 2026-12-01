@@ -9,14 +9,35 @@
  */
 
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { afterEach } from "node:test";
 import "../../../../test/support/installBrowserGlobals.js";
-import { installFetch, installPageDocument } from "../../../../test/support/createPageDocument.js";
+import { installPageDocument } from "../../../../test/support/createPageDocument.js";
 import { createRecordingTransport } from "../../../../test/support/createRecordingTransport.js";
 import { loadAppModule } from "../../../../test/support/loadAppModule.js";
 import { startAdminOrderStatusStream, stopAdminOrderStatusStream } from "@shared/order-status-events";
 
 const { createPageRoot } = await installPageDocument();
+const { installShellTransport, shellTransport: originalShellTransport } = await loadAppModule(
+  new URL("../events/eventBus.js", import.meta.url).href,
+);
+
+/**
+ * Answers the shell's server requests by "topic:event" for one test.
+ *
+ * @param {Record<string, object | ((payload: object) => object)>} requestRoutes - Outcome per request.
+ * @param {object} [otherReply] - Outcome for any other request.
+ * @returns {ReturnType<typeof createRecordingTransport>} The installed transport.
+ */
+function answerShellRequests(requestRoutes, otherReply = { ok: true }) {
+  const transport = createRecordingTransport({ requestRoutes, requestReply: otherReply });
+  installShellTransport(transport);
+  return transport;
+}
+
+afterEach(() => {
+  installShellTransport(originalShellTransport);
+});
+
 const { renderOrdersPage } = await loadAppModule(new URL("./ordersPage.js", import.meta.url).href);
 const { renderPostsPage } = await loadAppModule(new URL("./postsPage.js", import.meta.url).href);
 const { startAdminLiveEvents, stopAdminLiveEvents } = await loadAppModule(
@@ -28,7 +49,7 @@ const admin = { authToken: "token-01", currentUser: { role: "admin" } };
 test("a live post after a failed load replaces the error with a table", async () => {
   const transport = createRecordingTransport();
   startAdminLiveEvents(transport);
-  installFetch(() => ({ throwError: new Error("posts down") }));
+  answerShellRequests({}, { ok: false, code: "network-error" });
   const pageRoot = createPageRoot();
   const cleanups = [];
   try {
@@ -55,20 +76,23 @@ test("a live post after a failed load replaces the error with a table", async ()
 test("a status change for an order that is not listed leaves the table unchanged", async () => {
   const transport = createRecordingTransport();
   startAdminOrderStatusStream(transport);
-  installFetch(() => ({
-    body: {
-      items: [
-        {
-          id: "ord-01",
-          customer: { fullName: "Ada Lovelace" },
-          placedAt: "2026-03-04T12:00:00.000Z",
-          items: [{ quantity: 1 }],
-          totalAmount: 10,
-          status: "placed",
-        },
-      ],
+  answerShellRequests({
+    "admin-orders:list": {
+      ok: true,
+      orders: {
+        items: [
+          {
+            id: "ord-01",
+            customer: { fullName: "Ada Lovelace" },
+            placedAt: "2026-03-04T12:00:00.000Z",
+            items: [{ quantity: 1 }],
+            totalAmount: 10,
+            status: "placed",
+          },
+        ],
+      },
     },
-  }));
+  });
   const pageRoot = createPageRoot();
   const cleanups = [];
   try {

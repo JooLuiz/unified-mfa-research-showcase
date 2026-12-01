@@ -1,8 +1,10 @@
 /**
  * Shared command descriptors for the server adapter.
- * Role: Maps topic and event names onto gateway commands, plus the few reads still served over HTTP.
+ * Role: Maps topic and event names onto gateway commands, plus the reads still served over HTTP.
  * Not in this file: Shell-only cart, order, export, and admin live descriptors
- *   (apps star-slash src/events/eventEndpoints.js).
+ *   (apps star-slash src/events/eventEndpoints.js); catalog, post, account, and order reads
+ *   (src/catalogEndpoints.js, src/postEndpoints.js, src/accountEndpoints.js,
+ *   src/orderEndpoints.js), merged in here.
  * Key dependencies: src/readResponse.js.
  * See also: src/createServerEvents.js; src/openEventConnection.js;
  *   apps/mock-data-service/src/inbound/ (the gateway handlers that reply).
@@ -18,6 +20,10 @@ import {
   readOrderStatusOutcome,
   readStockOutcome,
 } from "./readResponse.js";
+import { accountEndpoints } from "./accountEndpoints.js";
+import { catalogReadEndpoints } from "./catalogEndpoints.js";
+import { orderReadEndpoints } from "./orderEndpoints.js";
+import { postReadEndpoints } from "./postEndpoints.js";
 
 /**
  * @param {string} authToken
@@ -61,6 +67,10 @@ function createStockCommand(publishEvent) {
  */
 function createSharedEndpoints() {
   const requests = {
+    ...catalogReadEndpoints,
+    ...postReadEndpoints,
+    ...accountEndpoints,
+    ...orderReadEndpoints,
     "stock:reserve": createStockCommand("reserve"),
     "stock:set": createStockCommand("release"),
     "orders:status-change": {

@@ -2,7 +2,7 @@
  * Renders the order details route for the ecommerce shell.
  * Role: Guards the route and mounts the order details MFE for the URL-encoded order id.
  * Not in this file: Order fetching or rendering internals (order-details MFE) or order history (src/pages/accountPage.js).
- * Key dependencies: order-details remote; src/utils/authActions.js; src/events/eventBus.js; host-injected getAuthToken (no localStorage coupling).
+ * Key dependencies: order-details remote; src/utils/authActions.js; src/events/eventBus.js.
  * See also: src/utils/renderActions.js (public barrel).
  */
 
@@ -52,7 +52,6 @@ async function renderOrderDetailsPage(appState, pageMount, modules, activeCleanu
     modules.mountOrderDetails(orderDetailsMount, {
       apiBaseUrl: MOCK_API_BASE_URL,
       actor: "customer",
-      getAuthToken: () => appState.authToken || "",
       transport: shellTransport,
       onStatusRejected: () => {
         publishNotification({

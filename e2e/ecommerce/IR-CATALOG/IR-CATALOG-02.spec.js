@@ -10,17 +10,7 @@ test.beforeEach(() => {
 test("the store home loads a banner, a showcase, and a product by id", async ({
   page,
 }) => {
-  const bannerById = page.waitForResponse(
-    (response) => response.url().includes("/banners/b-01") && response.ok(),
-  );
-  const showcaseById = page.waitForResponse(
-    (response) => response.url().includes("/showcases/s-01") && response.ok(),
-  );
-  const productById = page.waitForResponse(
-    (response) => response.url().includes("/products/p-01") && response.ok(),
-  );
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await Promise.all([bannerById, showcaseById, productById]);
   await expect(
     page.getByRole("heading", { name: "Upgrade Your Focus" }),
   ).toBeVisible();

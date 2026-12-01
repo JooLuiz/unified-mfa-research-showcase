@@ -1,6 +1,6 @@
 /**
  * Verifies the CSV download outcome.
- * Role: Locks that a rejected response saves nothing, an accepted one saves one named file, and a failed body read cleans up nothing.
+ * Role: Locks that missing CSV text saves nothing and CSV text saves one named file holding that text.
  * Not in this file: Which export path a shell calls (apps/*-shell/src/events/eventEndpoints.js).
  * Key dependencies: node:test; src/downloadCsvFile.js.
  * See also: src/downloadCsvFile.js.
@@ -14,7 +14,7 @@ import { downloadCsvFile } from "./downloadCsvFile.js";
  * Installs a document whose anchors record clicks and removal, and stubs object URLs.
  *
  * @param {import("node:test").TestContext} testContext - Restores the URL stubs after the test.
- * @returns {{ anchors: object[], appended: object[], revoked: string[] }} Recorded DOM and URL activity.
+ * @returns {{ anchors: object[], appended: object[], revoked: string[], blobs: Blob[] }} Recorded DOM and URL activity.
  * @sideEffects Assigns global document until the test ends.
  */
 function installDownloadDocument(testContext) {
@@ -43,7 +43,11 @@ function installDownloadDocument(testContext) {
       },
     },
   };
-  testContext.mock.method(URL, "createObjectURL", () => "blob:csv-01");
+  record.blobs = [];
+  testContext.mock.method(URL, "createObjectURL", (blob) => {
+    record.blobs.push(blob);
+    return "blob:csv-01";
+  });
   testContext.mock.method(URL, "revokeObjectURL", (objectUrl) => {
     record.revoked.push(objectUrl);
   });
@@ -57,21 +61,19 @@ function installDownloadDocument(testContext) {
   return record;
 }
 
-test("a rejected response saves no file", async (testContext) => {
+test("missing CSV text saves no file", async (testContext) => {
   const record = installDownloadDocument(testContext);
 
-  const outcome = await downloadCsvFile({ ok: false }, "orders.csv");
-
-  assert.deepEqual(outcome, { ok: false });
+  assert.deepEqual(await downloadCsvFile(undefined, "orders.csv"), { ok: false });
+  assert.deepEqual(await downloadCsvFile(null, "orders.csv"), { ok: false });
   assert.deepEqual(record.anchors, []);
   assert.deepEqual(record.revoked, []);
 });
 
-test("an accepted response saves one file with the given name", async (testContext) => {
+test("CSV text saves one file with the given name and that text", async (testContext) => {
   const record = installDownloadDocument(testContext);
-  const response = { ok: true, blob: async () => new Blob(["id\n1\n"], { type: "text/csv" }) };
 
-  const outcome = await downloadCsvFile(response, "orders.csv");
+  const outcome = await downloadCsvFile("id,total\n1,10\n", "orders.csv");
 
   assert.deepEqual(outcome, { ok: true });
   assert.equal(record.anchors.length, 1);
@@ -82,18 +84,5 @@ test("an accepted response saves one file with the given name", async (testConte
   assert.equal(anchor.removed, true);
   assert.deepEqual(record.appended, [anchor]);
   assert.deepEqual(record.revoked, ["blob:csv-01"]);
-});
-
-test("a body that cannot be read rejects without saving a file", async (testContext) => {
-  const record = installDownloadDocument(testContext);
-  const response = {
-    ok: true,
-    blob: async () => {
-      throw new Error("body read failed");
-    },
-  };
-
-  await assert.rejects(() => downloadCsvFile(response, "orders.csv"), /body read failed/);
-  assert.deepEqual(record.anchors, []);
-  assert.deepEqual(record.revoked, []);
+  assert.equal(await record.blobs[0].text(), "id,total\n1,10\n");
 });

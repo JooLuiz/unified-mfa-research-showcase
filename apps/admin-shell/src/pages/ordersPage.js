@@ -4,13 +4,14 @@
  *   prepending new rows and replacing a row when its status changes.
  * Not in this file: Auth guard (main.js), order mutations, or table markup
  *   (src/pages/ordersTableView.js).
- * Key dependencies: src/utils/requestJson.js; src/notifications/notificationAdapter.js;
+ * Key dependencies: src/commands/adminReads.js; src/utils/requireOutcome.js; src/notifications/notificationAdapter.js;
  *   src/events/adminLiveEvents.js; src/pages/ordersTableView.js.
  * See also: src/utils/renderActions.js (public barrel).
  */
 
-import requestJson from "../utils/requestJson";
-import { MOCK_API_BASE_URL } from "../utils/constants";
+import requireOutcome from "../utils/requireOutcome";
+import { requestAdminOrders } from "../commands/adminReads";
+import { shellTransport } from "../events/eventBus";
 import { publishNotification } from "../notifications/notificationAdapter";
 import { subscribeToAdminLiveEvents } from "../events/adminLiveEvents";
 import { ORDER_CREATED_EVENT_TYPE } from "../events/adminLiveEventsContracts";
@@ -92,9 +93,7 @@ async function renderOrdersPage(appState, pageMount, activeCleanupFunctions) {
 
   let renderedOrders = [];
   try {
-    const ordersPayload = await requestJson(`${MOCK_API_BASE_URL}/admin/orders`, {
-      headers: { Authorization: `Bearer ${appState.authToken}` },
-    });
+    const ordersPayload = await requireOutcome(requestAdminOrders(shellTransport), "orders");
     renderedOrders = Array.isArray(ordersPayload.items) ? ordersPayload.items : [];
     renderOrdersTable(tableMount, renderedOrders);
   } catch (error) {

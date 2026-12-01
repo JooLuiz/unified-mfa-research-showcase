@@ -92,3 +92,34 @@ export function createCartUpdateRequest(
 export function createPlpFiltersSnapshot(filters: unknown): PlpFilters;
 
 export function createCatalogEvents(input: CatalogMeshClient): CatalogEvents;
+
+export type CatalogReadTransport = {
+  request(message: { topic: string; event: string; payload?: object }): Promise<{ ok: boolean; code?: string }>;
+};
+export type CatalogReadFailure = { ok: false; code: string };
+
+export function requestProducts(
+  transport: CatalogReadTransport,
+  query?: string,
+): Promise<{ ok: true; products: { total: number; items: object[] } } | CatalogReadFailure>;
+export function requestProduct<TProduct = object>(
+  transport: CatalogReadTransport,
+  productId: string,
+): Promise<{ ok: true; product: TProduct } | CatalogReadFailure>;
+export function requestCategories(
+  transport: CatalogReadTransport,
+): Promise<{ ok: true; categories: object[] } | CatalogReadFailure>;
+export function requestShowcases(
+  transport: CatalogReadTransport,
+): Promise<{ ok: true; showcases: object[] } | CatalogReadFailure>;
+export function requestShowcase<TShowcase = object>(
+  transport: CatalogReadTransport,
+  showcaseId: string,
+): Promise<{ ok: true; showcase: TShowcase } | CatalogReadFailure>;
+export function requestBanners(
+  transport: CatalogReadTransport,
+): Promise<{ ok: true; banners: object[] } | CatalogReadFailure>;
+export function requestBanner(
+  transport: CatalogReadTransport,
+  bannerId: string,
+): Promise<{ ok: true; banner: object } | CatalogReadFailure>;

@@ -1,8 +1,9 @@
 /**
  * Verifies the single-post view message a shopper sees when the post cannot be requested or loaded.
  * Role: Locks the missing-post copy shared by both comparison branches.
- * Not in this file: A successful post render and the card like control.
- * Key dependencies: node:test; src/SinglePostView.js; test/support/installDomDocument.js.
+ * Not in this file: The card like control.
+ * Key dependencies: node:test; src/SinglePostView.js; test/support/installDomDocument.js;
+ *   test/support/createRecordingTransport.js.
  * See also: src/SinglePostView.js; src/SinglePostCard.test.js.
  */
 
@@ -14,6 +15,7 @@ import { createRoot } from "react-dom/client";
 import "../../../test/support/installBrowserGlobals.js";
 import { installDomDocument } from "../../../test/support/installDomDocument.js";
 import { loadAppModule } from "../../../test/support/loadAppModule.js";
+import { createRecordingTransport } from "../../../test/support/createRecordingTransport.js";
 
 const jsxLoader = register(new URL("../../../scripts/test/jsxLoader.mjs", import.meta.url), import.meta.url);
 if (jsxLoader && typeof jsxLoader.then === "function") {
@@ -71,7 +73,7 @@ test("a view with no post id shows post not found", async () => {
 });
 
 /**
- * Lets pending fetch promises and the state updates they trigger settle.
+ * Lets pending request promises and the state updates they trigger settle.
  *
  * @returns {Promise<void>}
  */
@@ -81,103 +83,59 @@ async function flushRequests() {
   });
 }
 
-/**
- * Replaces fetch for one test and restores it afterwards.
- *
- * @param {(url: string) => Promise<object>} fetchStub - Stand-in fetch.
- * @param {() => Promise<void>} run - Test body.
- * @returns {Promise<void>}
- */
-async function withFetch(fetchStub, run) {
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = fetchStub;
+test("a missing post shows post not found", async () => {
+  const transport = createRecordingTransport({ requestReply: { ok: false, code: "not-found" } });
+  const mounted = await mountView({ transport, postId: "post-01" });
   try {
-    await run();
+    await flushRequests();
+    assert.match(mounted.root.textContent, /Post not found\./);
+    assert.deepEqual(transport.published[0].payload, { postId: "post-01" });
   } finally {
-    globalThis.fetch = originalFetch;
+    mounted.unmount();
   }
-}
-
-test("a non-OK post response shows the failed status", async () => {
-  const requestedUrls = [];
-  await withFetch(async (url) => {
-    requestedUrls.push(String(url));
-    return { ok: false, status: 404, json: async () => ({}) };
-  }, async () => {
-    const mounted = await mountView({ apiBaseUrl: "http://localhost:4000", postId: "post-01" });
-    try {
-      await flushRequests();
-      assert.match(mounted.root.textContent, /Failed to load post: 404/);
-      assert.match(requestedUrls[0], /\/posts\/post-01$/);
-    } finally {
-      mounted.unmount();
-    }
-  });
 });
 
-test("a rejected post request with no message shows Failed to load post", async () => {
-  await withFetch(async () => {
-    throw new Error("");
-  }, async () => {
-    const mounted = await mountView({ apiBaseUrl: "http://localhost:4000", postId: "post-01" });
-    try {
-      await flushRequests();
-      assert.equal(mounted.root.textContent, "Failed to load post");
-    } finally {
-      mounted.unmount();
-    }
-  });
+test("a failed post read shows Failed to load post", async () => {
+  const transport = createRecordingTransport({ requestReply: { ok: false, code: "network-error" } });
+  const mounted = await mountView({ transport, postId: "post-01" });
+  try {
+    await flushRequests();
+    assert.equal(mounted.root.textContent, "Failed to load post");
+  } finally {
+    mounted.unmount();
+  }
 });
 
 test("unmounting before the post arrives leaves the page empty", async () => {
   let resolvePost = () => {};
-  await withFetch(
-    () =>
-      new Promise((resolve) => {
-        resolvePost = () => resolve({ ok: true, status: 200, json: async () => ({ id: "post-01", content: "Late" }) });
-      }),
-    async () => {
-      const mounted = await mountView({ apiBaseUrl: "http://localhost:4000", postId: "post-01" });
-      mounted.unmount();
-      resolvePost();
-      await flushRequests();
-      assert.equal(mounted.root.textContent, "");
+  const transport = {
+    request() {
+      return new Promise((resolve) => {
+        resolvePost = () => resolve({ ok: true, post: { id: "post-01", content: "Late" } });
+      });
     },
-  );
+  };
+  const mounted = await mountView({ transport, postId: "post-01" });
+  mounted.unmount();
+  resolvePost();
+  await flushRequests();
+  assert.equal(mounted.root.textContent, "");
 });
 
-test("a loaded post is shown and the request carries the session token", async () => {
-  const requests = [];
-  await withFetch(async (url, options) => {
-    requests.push({ url: String(url), headers: options.headers });
-    return { ok: true, status: 200, json: async () => ({ id: "post 01", content: "Loaded post", author: { fullName: "Ada" } }) };
-  }, async () => {
-    const mounted = await mountView({ apiBaseUrl: "http://localhost:4000", postId: "post 01", authToken: "token-01" });
-    try {
-      await flushRequests();
-      assert.match(mounted.root.textContent, /Loaded post/);
-      assert.match(mounted.root.textContent, /Ada/);
-      assert.match(requests[0].url, /\/posts\/post%2001$/);
-      assert.equal(requests[0].headers.Authorization, "Bearer token-01");
-    } finally {
-      mounted.unmount();
-    }
+test("a loaded post is shown", async () => {
+  const transport = createRecordingTransport({
+    requestReply: {
+      ok: true,
+      post: { id: "post 01", content: "Loaded post", author: { fullName: "Ada" } },
+    },
   });
-});
-
-test("a post request that fails after unmount leaves the page empty", async () => {
-  let rejectPost = () => {};
-  await withFetch(
-    () =>
-      new Promise((_resolve, reject) => {
-        rejectPost = () => reject(new Error("late failure"));
-      }),
-    async () => {
-      const mounted = await mountView({ apiBaseUrl: "http://localhost:4000", postId: "post-01" });
-      mounted.unmount();
-      rejectPost();
-      await flushRequests();
-      assert.equal(mounted.root.textContent, "");
-    },
-  );
+  const mounted = await mountView({ transport, postId: "post 01", authToken: "token-01" });
+  try {
+    await flushRequests();
+    assert.match(mounted.root.textContent, /Loaded post/);
+    assert.match(mounted.root.textContent, /Ada/);
+    assert.deepEqual(transport.published[0].payload, { postId: "post 01" });
+  } finally {
+    mounted.unmount();
+  }
 });

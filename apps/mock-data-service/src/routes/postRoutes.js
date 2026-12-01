@@ -6,14 +6,14 @@
  *   (src/infrastructure/adminEvents.js), or the like toggle/stream
  *   (src/infrastructure/postLikeEvents.js; main: src/routes/postLikeRoutes.js;
  *   mesh: src/inbound/postLikeHandler.js).
- * Key dependencies: posts.json and users.json via the JSON store; src/domain/postLikes.js.
+ * Key dependencies: posts.json and users.json via the JSON store; src/domain/posts.js for reads.
  * See also: src/server.js; src/routes/adminRoutes.js (admin live-notifications stream).
  */
 
 const express = require("express");
 const { buildPublicUser, resolveAuthenticatedUserId } = require("../domain/auth");
 const { generateIdentifier } = require("../domain/identifiers");
-const { readPostLikesData, attachLikeCountsToPosts } = require("../domain/postLikes");
+const { getPost, listPosts } = require("../domain/posts");
 const { recordPostCreatedNotifications } = require("../domain/notificationTriggers");
 
 /**
@@ -28,33 +28,19 @@ const { recordPostCreatedNotifications } = require("../domain/notificationTrigge
 function createPostRouter(jsonStore, adminEventStream, postLikeEventStream, notificationInboxEventStream) {
   const router = express.Router();
 
+  /**
+   * @param {import("express").Request} request - Incoming request.
+   * @returns {Promise<string | null>} The viewer id from a valid Bearer token, or null for guests.
+   */
+  async function resolveViewerUserId(request) {
+    const sessionRevocations = await jsonStore.readJsonFileWithDefault("sessionRevocations.json", []);
+    return resolveAuthenticatedUserId(request.headers.authorization, sessionRevocations);
+  }
+
   router.get("/posts", async (request, response) => {
     try {
-      const postsData = await jsonStore.readJsonFile("posts.json");
-      const usersData = await jsonStore.readJsonFile("users.json");
-      const usersById = usersData.reduce((accumulator, userRecord) => {
-        accumulator[userRecord.id] = buildPublicUser(userRecord);
-        return accumulator;
-      }, {});
-
-      const postsWithAuthor = postsData
-        .map((postRecord) => ({
-          ...postRecord,
-          author: usersById[postRecord.authorId] || null,
-        }))
-        .sort((firstPost, secondPost) =>
-          new Date(secondPost.createdAt).getTime() - new Date(firstPost.createdAt).getTime(),
-        );
-
-      const postLikesData = await readPostLikesData(jsonStore);
-      const sessionRevocations = await jsonStore.readJsonFileWithDefault("sessionRevocations.json", []);
-      const viewerUserId = resolveAuthenticatedUserId(request.headers.authorization, sessionRevocations);
-      const postsWithLikes = attachLikeCountsToPosts(postsWithAuthor, postLikesData, viewerUserId);
-
-      response.json({
-        total: postsWithLikes.length,
-        items: postsWithLikes,
-      });
+      const outcome = await listPosts({ jsonStore, viewerUserId: await resolveViewerUserId(request) });
+      response.json(outcome.result);
     } catch (error) {
       response.status(500).json({
         message: "Unable to load posts",
@@ -65,26 +51,16 @@ function createPostRouter(jsonStore, adminEventStream, postLikeEventStream, noti
 
   router.get("/posts/:postId", async (request, response) => {
     try {
-      const postsData = await jsonStore.readJsonFile("posts.json");
-      const matchingPost = postsData.find((post) => post.id === request.params.postId);
-      if (!matchingPost) {
+      const outcome = await getPost({
+        jsonStore,
+        postId: request.params.postId,
+        viewerUserId: await resolveViewerUserId(request),
+      });
+      if (!outcome.ok) {
         response.status(404).json({ message: "Post not found" });
         return;
       }
-
-      const usersData = await jsonStore.readJsonFile("users.json");
-      const authorRecord = usersData.find((userRecord) => userRecord.id === matchingPost.authorId);
-      const postWithAuthor = {
-        ...matchingPost,
-        author: authorRecord ? buildPublicUser(authorRecord) : null,
-      };
-
-      const postLikesData = await readPostLikesData(jsonStore);
-      const sessionRevocations = await jsonStore.readJsonFileWithDefault("sessionRevocations.json", []);
-      const viewerUserId = resolveAuthenticatedUserId(request.headers.authorization, sessionRevocations);
-      const [postWithLikes] = attachLikeCountsToPosts([postWithAuthor], postLikesData, viewerUserId);
-
-      response.json(postWithLikes);
+      response.json(outcome.result);
     } catch (error) {
       response.status(500).json({
         message: "Unable to load post",

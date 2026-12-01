@@ -1,10 +1,36 @@
+/**
+ * Single post page view.
+ * Role: Reads one post (with the viewer's like state when a token is present) and renders it,
+ *   or the not-found and failure copy.
+ * Not in this file: The post card and like control (src/SinglePostCard.js) or which channel
+ *   carries the read (@shared/server-events).
+ * Key dependencies: @shared/community-events requestPost; @shared/server-events createServerEvents.
+ * See also: src/single-post.js.
+ */
+
 import React, { useState, useEffect } from "react";
+import { requestPost } from "@shared/community-events";
+import { createServerEvents } from "@shared/server-events";
 import { SinglePostCard } from "./SinglePostCard";
+
+/**
+ * @param {{ request: Function } | undefined} transport - Host transport, if the host passed one.
+ * @param {string} apiBaseUrl - Mock API base URL for the view's own transport.
+ * @param {string | undefined} authToken - Viewer token for the view's own transport.
+ * @returns {{ request: Function }} Transport for the post read.
+ */
+function resolveReadTransport(transport, apiBaseUrl, authToken) {
+  return (
+    transport ||
+    createServerEvents({ getApiBaseUrl: () => apiBaseUrl, getAuthToken: () => authToken || "" })
+  );
+}
 
 export function SinglePostView({
   postId,
   apiBaseUrl,
   authToken,
+  transport,
   currentUserId,
   canLike,
 }) {
@@ -16,37 +42,26 @@ export function SinglePostView({
     let isCancelled = false;
 
     async function loadPost() {
-      if (!apiBaseUrl || !postId) {
+      if ((!apiBaseUrl && !transport) || !postId) {
         setLoading(false);
         return;
       }
       setLoading(true);
       setError(null);
 
-      try {
-        const headers = {};
-        if (authToken) {
-          headers.Authorization = `Bearer ${authToken}`;
-        }
-        const response = await fetch(`${apiBaseUrl}/posts/${encodeURIComponent(postId)}`, {
-          headers,
-        });
-        if (!response.ok) {
-          throw new Error(`Failed to load post: ${response.status}`);
-        }
-        const postData = await response.json();
-        if (!isCancelled) {
-          setPost(postData);
-        }
-      } catch (err) {
-        if (!isCancelled) {
-          setError(err.message || "Failed to load post");
-        }
-      } finally {
-        if (!isCancelled) {
-          setLoading(false);
-        }
+      const outcome = await requestPost(
+        resolveReadTransport(transport, apiBaseUrl, authToken),
+        postId,
+      );
+      if (isCancelled) {
+        return;
       }
+      if (outcome.ok) {
+        setPost(outcome.post);
+      } else {
+        setError(outcome.code === "not-found" ? "Post not found." : "Failed to load post");
+      }
+      setLoading(false);
     }
 
     void loadPost();
@@ -54,7 +69,7 @@ export function SinglePostView({
     return () => {
       isCancelled = true;
     };
-  }, [postId, apiBaseUrl, authToken]);
+  }, [postId, apiBaseUrl, authToken, transport]);
 
   if (loading) {
     return <div className="single-post-loading">Loading post...</div>;
