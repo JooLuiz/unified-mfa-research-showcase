@@ -1,8 +1,9 @@
 /**
  * Keeps the ecommerce shell cart aligned with the saved user cart.
- * Role: Hydrates and saves the signed-in cart, merges a guest cart at login, and applies carts from other tabs and the live stream.
+ * Role: Hydrates and saves the signed-in cart, merges a guest cart at login, and applies carts pushed over Event Mesh.
+ *   Other tabs follow through the server cart/live-changed push and the native storage event, with no in-browser channel.
  * Not in this file: HTTP request details (src/commands/cartCommands.js) or cart math (src/utils/cartActions.js).
- * Key dependencies: BroadcastChannel; localStorage auth key; src/commands/cartCommands.js; src/utils/cartPersist.js; src/utils/cartSnapshot.js.
+ * Key dependencies: src/events/cartLiveEvents.js; localStorage auth key; src/commands/cartCommands.js; src/utils/cartPersist.js; src/utils/cartSnapshot.js.
  * See also: src/main.js; src/commands/placeCheckoutOrder.js.
  */
 
@@ -12,14 +13,10 @@ import { shellTransport } from "../events/eventBus";
 import { subscribeToCartLiveEvents } from "../events/cartLiveEvents";
 import { publishCartChanged } from "../events/eventBus";
 import { clearAuthSession } from "./authActions";
-import { flushCartPersist, isCartPersistBusy, resumeCartPersist, runWithoutCartPersist, scheduleCartPersist, setCartSavedNotifier, suspendCartPersist } from "./cartPersist";
+import { flushCartPersist, isCartPersistBusy, resumeCartPersist, runWithoutCartPersist, scheduleCartPersist, suspendCartPersist } from "./cartPersist";
 import { cloneAppliedCoupon, cloneCartItems, mergeCartItems } from "./cartSnapshot";
 import { AUTH_TOKEN_STORAGE_KEY } from "./constants";
 
-const CART_BROADCAST_CHANNEL_NAME = "ecommerce-shell:cart";
-const cartTabId = `cart-tab-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-
-let cartChannel = null;
 let storageListenerAttached = false;
 let liveCartListenerAttached = false;
 let lastAppliedCartUpdatedAt = null;
@@ -73,50 +70,6 @@ function forgetAppliedCartVersion() {
 }
 
 /**
- * Posts a cart snapshot to other ecommerce shell tabs.
- *
- * @param {object} message - Broadcast payload, including the source tab id.
- * @returns {void}
- * @sideEffects Posts on the cart BroadcastChannel when the channel is open.
- */
-function postCartMessage(message) {
-  if (!cartChannel) {
-    return;
-  }
-  cartChannel.postMessage(message);
-}
-
-/**
- * Applies a cart or session message from another tab.
- *
- * @param {object} appState - Shell state for this tab.
- * @param {object | null} message - Broadcast payload.
- * @returns {void}
- * @sideEffects May replace the local cart or clear the in-memory session.
- */
-function handleRemoteCartMessage(appState, message) {
-  if (!message || message.sourceTabId === cartTabId) {
-    return;
-  }
-  if (message.type === "session-ended") {
-    if (!message.userId || message.userId !== appState.currentUser?.id) {
-      return;
-    }
-    forgetAppliedCartVersion();
-    applyLocalCart(appState, { items: [], appliedCoupon: null });
-    clearAuthSession(appState);
-    return;
-  }
-  if (message.type !== "cart-replaced" || message.userId !== appState.currentUser?.id) {
-    return;
-  }
-  applyLocalCart(appState, {
-    items: message.items,
-    appliedCoupon: message.appliedCoupon,
-  });
-}
-
-/**
  * Clears this tab when another tab removes the shared auth token.
  *
  * @param {object} appState - Shell state for this tab.
@@ -158,16 +111,16 @@ function listenForLiveCartChanges(appState) {
   });
 }
 
+/**
+ * Starts following cart and session changes made in other tabs.
+ *
+ * @param {object} appState - Shell state for this tab.
+ * @returns {void}
+ * @sideEffects Attaches the storage and live cart listeners once.
+ */
 function startCartTabSync(appState) {
   listenForLoggedOutStorage(appState);
   listenForLiveCartChanges(appState);
-  if (cartChannel || typeof BroadcastChannel === "undefined") {
-    return;
-  }
-  cartChannel = new BroadcastChannel(CART_BROADCAST_CHANNEL_NAME);
-  cartChannel.onmessage = (channelEvent) => {
-    handleRemoteCartMessage(appState, channelEvent.data);
-  };
 }
 
 /**
@@ -194,7 +147,7 @@ async function hydrateSavedCart(appState, transport = shellTransport) {
  *
  * @param {object} appState - Shell state whose cart may hold guest lines.
  * @param {string} authToken - Token from the login response, not yet stored on appState.
- * @param {string | null} userId - Signed-in user id used to address other tabs.
+ * @param {string | null} _userId - Signed-in user id. Other tabs receive the saved cart from the server push.
  * @param {{ request: Function }} [transport] - Event interface. Defaults to the shell singleton.
  * @returns {Promise<{ needsPersist: boolean }>} Whether the caller should save again after the session is stored.
  * @sideEffects Replaces local cart state. Sends cart/save when the guest tab contributed
@@ -202,7 +155,7 @@ async function hydrateSavedCart(appState, transport = shellTransport) {
  *   (its held quantities are now folded into the saved cart).
  * Note: A failed cart read leaves the guest lines in memory and does not overwrite the saved cart.
  */
-async function mergeGuestCartOnLogin(appState, authToken, userId, transport = shellTransport) {
+async function mergeGuestCartOnLogin(appState, authToken, _userId, transport = shellTransport) {
   const guestItems = cloneCartItems(appState.cartItems);
   const guestCoupon = cloneAppliedCoupon(appState.appliedCoupon);
   const fetchedCart = await fetchSavedCart(transport, authToken);
@@ -228,64 +181,33 @@ async function mergeGuestCartOnLogin(appState, authToken, userId, transport = sh
   if (!saveResult.ok) {
     return { needsPersist: true };
   }
-  postCartMessage({
-    type: "cart-replaced",
-    sourceTabId: cartTabId,
-    userId,
-    items: mergedItems,
-    appliedCoupon,
-  });
   return { needsPersist: false };
 }
 
 /**
- * Clears the cart in this tab and tells other tabs the saved cart is gone.
+ * Clears the cart in this tab.
  *
  * @param {object} appState - Shell state for the signed-in user.
  * @returns {void}
- * @sideEffects Does not PUT an empty cart. The order write already removed the server row.
+ * @sideEffects Does not PUT an empty cart. The order write already removed the server row and
+ *   pushed the empty cart to the user's other tabs.
  */
 function clearLocalCart(appState) {
-  const userId = appState.currentUser?.id || null;
   applyLocalCart(appState, { items: [], appliedCoupon: null });
-  postCartMessage({
-    type: "cart-replaced",
-    sourceTabId: cartTabId,
-    userId,
-    items: [],
-    appliedCoupon: null,
-  });
 }
 
 /**
- * Clears the in-memory cart and tells other tabs this user signed out.
+ * Clears the in-memory cart when this user signs out.
  *
  * @param {object} appState - Shell state for the user who is signing out.
  * @returns {void}
- * @sideEffects Does not delete the saved cart row.
+ * @sideEffects Does not delete the saved cart row. Other tabs sign out from the storage event
+ *   fired when the auth token is removed.
  */
 function endCartSession(appState) {
-  const userId = appState.currentUser?.id || null;
   forgetAppliedCartVersion();
   applyLocalCart(appState, { items: [], appliedCoupon: null });
-  postCartMessage({
-    type: "session-ended",
-    sourceTabId: cartTabId,
-    userId,
-    items: [],
-    appliedCoupon: null,
-  });
 }
-
-setCartSavedNotifier((savedCart) => {
-  postCartMessage({
-    type: "cart-replaced",
-    sourceTabId: cartTabId,
-    userId: savedCart.userId,
-    items: savedCart.items,
-    appliedCoupon: savedCart.appliedCoupon,
-  });
-});
 
 export {
   clearLocalCart,

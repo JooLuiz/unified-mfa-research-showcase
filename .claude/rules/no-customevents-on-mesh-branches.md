@@ -23,3 +23,6 @@ Fixed in this repo: `apps/ecommerce-shell/src/events/cartLiveEvents.js` and
 `apps/admin-shell/src/events/adminLiveEvents.js` used to dispatch a `CustomEvent` after receiving a mesh
 message and re-subscribe to it with `window.addEventListener`. Both now call `mesh.subscribe` directly from
 every consumer.
+
+On `mesh/mesh-frontend-with-vanilla-gateway-version-02`, the ban also covers `EventSource`, `BroadcastChannel`, and
+`postMessage`. See [mesh-v02-no-browser-channels.md](./mesh-v02-no-browser-channels.md).
