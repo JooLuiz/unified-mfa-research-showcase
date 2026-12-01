@@ -1,5 +1,6 @@
 const { test, expect } = require("../../fixtures");
 const { restoreMockData } = require("../../support/reset-mock-data");
+const { updateMockData } = require("../../support/edit-mock-data");
 
 // IR-CATALOG-17 - Product details clamps typed quantities and moves between similar products.
 
@@ -7,6 +8,11 @@ const PRODUCT_NAME = "Mechanical Wireless Keyboard";
 const SIMILAR_PRODUCT_NAME = "Precision Optical Mouse";
 
 test.beforeEach(() => {
+  restoreMockData();
+});
+
+// This spec edits stored data, so later specs that do not reset it start from the seed.
+test.afterEach(() => {
   restoreMockData();
 });
 
@@ -70,11 +76,9 @@ test("opening a similar product resets the quantity, and Back shows the first pr
 });
 
 test("a product with no similar products shows no similar product cards", async ({ page }) => {
-  await page.route("**/api/products/p-03", async (route) => {
-    const response = await route.fetch();
-    const product = await response.json();
-    await route.fulfill({ response, json: { ...product, similarProducts: [] } });
-  });
+  await updateMockData("products.json", (products) =>
+    products.map((product) => (product.id === "p-03" ? { ...product, similarProducts: [] } : product)),
+  );
 
   await openProductDetails(page, "p-03", PRODUCT_NAME);
   await page.waitForTimeout(500);

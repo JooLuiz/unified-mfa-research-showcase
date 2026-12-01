@@ -1,13 +1,19 @@
 const { test, expect } = require("../../fixtures");
 const { restoreMockData } = require("../../support/reset-mock-data");
+const { removeStoredUser } = require("../../support/edit-mock-data");
 
-// IR-ACCOUNT-02 - A profile save the server rejects keeps the previous name.
+// IR-ACCOUNT-02 - A profile save the server rejects (the account no longer exists) keeps the previous name.
 
 const USERNAME = "bruno.silva";
 const ORIGINAL_NAME = "Bruno Silva";
 const REJECTED_NAME = "Bruno Silva Neto";
 
 test.beforeEach(() => {
+  restoreMockData();
+});
+
+// This spec edits stored data, so later specs that do not reset it start from the seed.
+test.afterEach(() => {
   restoreMockData();
 });
 
@@ -19,25 +25,11 @@ async function signInThroughTheForm(page) {
   await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
 }
 
-async function rejectProfileSave(page) {
-  await page.route("**/api/users/me", async (route) => {
-    if (route.request().method() !== "PUT") {
-      await route.continue();
-      return;
-    }
-    await route.fulfill({
-      status: 400,
-      contentType: "application/json",
-      body: "{}",
-    });
-  });
-}
-
 test("a rejected profile save keeps the previous name", async ({ page }) => {
   await signInThroughTheForm(page);
   await page.getByRole("button", { name: ORIGINAL_NAME }).click();
   await expect(page.getByRole("heading", { name: "My Account" })).toBeVisible();
-  await rejectProfileSave(page);
+  await removeStoredUser(USERNAME);
   await page.getByLabel("Full name").fill(REJECTED_NAME);
   await page.getByRole("button", { name: "Save profile" }).click();
   const toast = page

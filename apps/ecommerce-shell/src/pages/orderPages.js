@@ -52,7 +52,6 @@ async function renderOrderDetailsPage(appState, pageMount, modules, activeCleanu
     modules.mountOrderDetails(orderDetailsMount, {
       apiBaseUrl: MOCK_API_BASE_URL,
       actor: "customer",
-      authToken: appState.authToken,
       transport: shellTransport,
       onStatusRejected: () => {
         publishNotification({

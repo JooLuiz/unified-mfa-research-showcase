@@ -1,38 +1,37 @@
 /**
- * Showcase fetching for the product showcase element.
- * Role: Owns the showcase HTTP request and the abort/dedup bookkeeping around it.
- * Not in this file: Component state or rendering (src/product-showcase-element.ts).
- * Key dependencies: Mock data service GET /showcases/:showcaseId.
+ * Showcase loading for the product showcase element.
+ * Role: Owns the showcase read and the stale/dedup bookkeeping around it.
+ * Not in this file: Component state or rendering (src/product-showcase-element.ts), or which
+ *   channel carries the read (@shared/server-events).
+ * Key dependencies: @shared/catalog-events requestShowcase; @shared/server-events createServerEvents.
  * See also: src/product-showcase-element.ts.
  */
 
+import { requestShowcase } from "@shared/catalog-events";
+import { createServerEvents } from "@shared/server-events";
 import type { Showcase } from "./showcase-types";
 
 /**
- * Fetches a showcase by id.
+ * Reads a showcase by id.
  *
  * @param apiBaseUrl - Mock API base URL.
  * @param showcaseId - Showcase identifier.
- * @param signal - Abort signal for the request.
- * @returns The fetched showcase.
- * @throws {Error} When the response is not ok.
+ * @returns The showcase.
+ * @throws {Error} When the read is rejected. error.code holds the outcome code.
  */
-export async function fetchShowcaseById(
-  apiBaseUrl: string,
-  showcaseId: string,
-  signal: AbortSignal,
-): Promise<Showcase> {
-  const response = await fetch(`${apiBaseUrl}/showcases/${showcaseId}`, { signal });
-  if (!response.ok) {
-    throw new Error(
-      `fetchShowcaseById - request failed: ${response.status} ${response.statusText}`,
-    );
+export async function loadShowcaseById(apiBaseUrl: string, showcaseId: string): Promise<Showcase> {
+  const transport = createServerEvents({ getApiBaseUrl: () => apiBaseUrl });
+  const outcome = await requestShowcase<Showcase>(transport, showcaseId);
+  if (!outcome.ok) {
+    throw Object.assign(new Error(`loadShowcaseById - request failed: ${outcome.code}`), {
+      code: outcome.code,
+    });
   }
-  return response.json();
+  return outcome.showcase;
 }
 
 /**
- * Tracks the in-flight showcase request so the component can dedup and abort loads.
+ * Tracks the in-flight showcase request so the component can dedup loads and ignore stale replies.
  */
 export class ShowcaseRequestTracker {
   private activeAbortController?: AbortController;

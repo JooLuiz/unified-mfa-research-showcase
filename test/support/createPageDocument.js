@@ -147,35 +147,6 @@ function queueTest(name, body) {
 }
 
 /**
- * Replaces fetch with a router the page's HTTP calls can hit.
- *
- * @param {(url: string, options: object) => { ok?: boolean, status?: number, body?: object, throwError?: Error } | Promise<{ ok?: boolean, status?: number, body?: object, throwError?: Error }>} routeRequest - Maps a URL to a response.
- * @returns {void}
- * @sideEffects Assigns globalThis.fetch.
- */
-function installFetch(routeRequest) {
-  globalThis.fetch = async (url, options = {}) => {
-    const decision = (await routeRequest(String(url), options)) || {};
-    if (decision.throwError) {
-      throw decision.throwError;
-    }
-    const ok = decision.ok !== false;
-    const body = decision.body ?? {};
-    return {
-      ok,
-      status: decision.status ?? (ok ? 200 : 500),
-      statusText: ok ? "OK" : "Error",
-      async json() {
-        return body;
-      },
-      async blob() {
-        return new Blob([typeof body === "string" ? body : JSON.stringify(body)]);
-      },
-    };
-  };
-}
-
-/**
  * Records each remote mount and returns a handle pages can update or call as cleanup.
  *
  * @returns {{ calls: object[], mountLoginForm: Function, mountOrderDetails: Function, mountCheckoutEmpty: Function, mountCheckoutItems: Function, mountCheckoutSummary: Function, mountApplyCoupon: Function, mountPromotionalBanner: Function, mountProductShowcase: Function, mountProductList: Function, mountProductDetails: Function, mountProductCard: Function, mountFormularySent: Function, mountPostFeed: Function, mountNewPostFormulary: Function }} Remote stand-ins.
@@ -281,7 +252,6 @@ function createDocumentNode() {
 
 export {
   createRemoteRecorder,
-  installFetch,
   installPageDocument,
   invokeHandler,
   latestRemoteCall,

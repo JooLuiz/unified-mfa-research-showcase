@@ -1,7 +1,9 @@
 /**
  * Shared command and stream descriptors for the HTTP adapter.
  * Role: Maps topic and event names onto the mock API paths the packages used to call directly.
- * Not in this file: Shell-only cart, export, and admin live routes (apps star-slash src/events/eventEndpoints.js).
+ * Not in this file: Shell-only cart, export, and admin live routes (apps star-slash src/events/eventEndpoints.js);
+ *   catalog, post, account, and order reads (src/catalogEndpoints.js, src/postEndpoints.js,
+ *   src/accountEndpoints.js, src/orderEndpoints.js), merged in here.
  * Key dependencies: src/readResponse.js.
  * See also: src/createServerEvents.js; src/openEventConnection.js.
  */
@@ -14,6 +16,10 @@ import {
   readOrderStatusOutcome,
   readStockOutcome,
 } from "./readResponse.js";
+import { accountEndpoints } from "./accountEndpoints.js";
+import { catalogReadEndpoints } from "./catalogEndpoints.js";
+import { orderReadEndpoints } from "./orderEndpoints.js";
+import { postReadEndpoints } from "./postEndpoints.js";
 
 const STOCK_SESSION_HEADER_NAME = "X-Stock-Session";
 
@@ -57,6 +63,10 @@ function bearerHeaders(authToken, extraHeaders = {}) {
  */
 function createSharedEndpoints({ getStockSessionId, inboxShell }) {
   const requests = {
+    ...catalogReadEndpoints,
+    ...postReadEndpoints,
+    ...accountEndpoints,
+    ...orderReadEndpoints,
     "stock:reserve": {
       method: "POST",
       path() {

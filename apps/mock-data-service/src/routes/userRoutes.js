@@ -1,13 +1,46 @@
 /**
  * Serves current-user routes for the mock data service.
- * Role: Handles GET and PUT /users/me, mounted at /api.
- * Not in this file: Login (src/routes/authRoutes.js) or token helpers (src/domain/auth.js).
- * Key dependencies: users.json via the JSON store.
+ * Role: Handles GET and PUT /users/me, mounted at /api. Resolves the caller from the Bearer token and
+ *   maps the user use case outcome onto an HTTP status.
+ * Not in this file: Lookup and update rules (src/domain/users.js), login (src/routes/authRoutes.js),
+ *   or token helpers (src/domain/auth.js).
+ * Key dependencies: src/domain/users.js; src/domain/auth.js.
  * See also: src/server.js.
  */
 
 const express = require("express");
-const { buildPublicUser, resolveAuthenticatedUserId } = require("../domain/auth");
+const { resolveAuthenticatedUserId } = require("../domain/auth");
+const { getCurrentUser, updateCurrentUser } = require("../domain/users");
+
+/**
+ * Registers one /users/me route that requires a valid token.
+ *
+ * @param {import("express").Router} router - User router.
+ * @param {"get" | "put"} method - HTTP method.
+ * @param {object} jsonStore - JSON file store.
+ * @param {{ run: (userId: string, request: import("express").Request) => Promise<{ ok: boolean, result?: object }>, failureMessage: string }} routeInput - Use case and failure message.
+ * @returns {void}
+ */
+function serveCurrentUser(router, method, jsonStore, { run, failureMessage }) {
+  router[method]("/users/me", async (request, response) => {
+    try {
+      const sessionRevocations = await jsonStore.readJsonFileWithDefault("sessionRevocations.json", []);
+      const userIdFromToken = resolveAuthenticatedUserId(request.headers.authorization, sessionRevocations);
+      if (!userIdFromToken) {
+        response.status(401).json({ message: "Missing or invalid token" });
+        return;
+      }
+      const outcome = await run(userIdFromToken, request);
+      if (!outcome.ok) {
+        response.status(404).json({ message: "User not found" });
+        return;
+      }
+      response.json(outcome.result);
+    } catch (error) {
+      response.status(500).json({ message: failureMessage, details: error.message });
+    }
+  });
+}
 
 /**
  * Creates the current-user router.
@@ -17,75 +50,14 @@ const { buildPublicUser, resolveAuthenticatedUserId } = require("../domain/auth"
  */
 function createUserRouter(jsonStore) {
   const router = express.Router();
-
-  router.get("/users/me", async (request, response) => {
-    try {
-      const sessionRevocations = await jsonStore.readJsonFileWithDefault("sessionRevocations.json", []);
-      const userIdFromToken = resolveAuthenticatedUserId(request.headers.authorization, sessionRevocations);
-      if (!userIdFromToken) {
-        response.status(401).json({ message: "Missing or invalid token" });
-        return;
-      }
-      const usersData = await jsonStore.readJsonFile("users.json");
-      const matchingUser = usersData.find((userRecord) => userRecord.id === userIdFromToken);
-      if (!matchingUser) {
-        response.status(404).json({ message: "User not found" });
-        return;
-      }
-      response.json(buildPublicUser(matchingUser));
-    } catch (error) {
-      response.status(500).json({
-        message: "Unable to load current user",
-        details: error.message,
-      });
-    }
+  serveCurrentUser(router, "get", jsonStore, {
+    run: (userId) => getCurrentUser({ jsonStore, userId }),
+    failureMessage: "Unable to load current user",
   });
-
-  router.put("/users/me", async (request, response) => {
-    try {
-      const sessionRevocations = await jsonStore.readJsonFileWithDefault("sessionRevocations.json", []);
-      const userIdFromToken = resolveAuthenticatedUserId(request.headers.authorization, sessionRevocations);
-      if (!userIdFromToken) {
-        response.status(401).json({ message: "Missing or invalid token" });
-        return;
-      }
-      const usersData = await jsonStore.readJsonFile("users.json");
-      const matchingUserIndex = usersData.findIndex(
-        (userRecord) => userRecord.id === userIdFromToken,
-      );
-      if (matchingUserIndex === -1) {
-        response.status(404).json({ message: "User not found" });
-        return;
-      }
-
-      const matchingUser = usersData[matchingUserIndex];
-      const updatePayload = request.body || {};
-
-      if (typeof updatePayload.fullName === "string") {
-        matchingUser.fullName = updatePayload.fullName;
-      }
-      if (typeof updatePayload.gender === "string") {
-        matchingUser.gender = updatePayload.gender;
-      }
-      if (updatePayload.address && typeof updatePayload.address === "object") {
-        matchingUser.address = {
-          ...matchingUser.address,
-          ...updatePayload.address,
-        };
-      }
-
-      usersData[matchingUserIndex] = matchingUser;
-      await jsonStore.writeJsonFile("users.json", usersData);
-
-      response.json(buildPublicUser(matchingUser));
-    } catch (error) {
-      response.status(500).json({
-        message: "Unable to update user",
-        details: error.message,
-      });
-    }
+  serveCurrentUser(router, "put", jsonStore, {
+    run: (userId, request) => updateCurrentUser({ jsonStore, userId, update: request.body }),
+    failureMessage: "Unable to update user",
   });
-
   return router;
 }
 

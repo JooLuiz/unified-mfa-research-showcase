@@ -124,9 +124,20 @@ function createShellTransport({ getAuthToken }) {
   });
 }
 
-const shellTransport = createShellTransport({
+let shellTransport = createShellTransport({
   getAuthToken: () => readAuthToken() || "",
 });
+
+/**
+ * Replaces the shell event interface used by later server reads and commands.
+ *
+ * @param {import("@shared/server-events").ServerEventTransport} nextTransport - Transport read from the shellTransport binding on the next call.
+ * @returns {void}
+ * @sideEffects Assigns the shellTransport binding. Helpers created at startup keep the transport they already captured.
+ */
+function installShellTransport(nextTransport) {
+  shellTransport = nextTransport;
+}
 
 const {
   publishRenderRequested,
@@ -190,6 +201,7 @@ export {
   bindShellTransport,
   createShellTransport,
   ensureAccountIntentListeners,
+  installShellTransport,
   ensureCatalogIntentListeners,
   ensureCommunityIntentListeners,
   publishAuthSessionChanged,

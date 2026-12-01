@@ -1,5 +1,6 @@
 const { test, expect } = require("../../fixtures");
 const { restoreMockData } = require("../../support/reset-mock-data");
+const { readMockData } = require("../../support/read-mock-data");
 
 // IR-SOCIAL-01 - A signed-in person sends text and an image, and the feed shows the post.
 
@@ -33,17 +34,10 @@ test("a signed-in person publishes a post and the feed shows it", async ({
   ).toBeVisible();
   await postFrame.getByLabel("What do you want to share?").fill(POST_TEXT);
   await postFrame.getByLabel("Image URL (optional)").fill(IMAGE_URL);
-  const postRequest = page.waitForRequest(
-    (request) =>
-      request.method() === "POST" && request.url().includes("/api/posts"),
-  );
   await postFrame.getByRole("button", { name: "Send" }).click();
-  const sentRequest = await postRequest;
-  expect(sentRequest.postDataJSON()).toEqual({
-    content: POST_TEXT,
-    imageUrl: IMAGE_URL,
-    authorId: "u-03",
-  });
+  await expect
+    .poll(async () => (await readMockData("posts.json"))[0])
+    .toMatchObject({ content: POST_TEXT, imageUrl: IMAGE_URL, authorId: "u-03" });
   await expect(
     page.getByRole("status").filter({ hasText: "Post published" }),
   ).toBeVisible();

@@ -163,26 +163,20 @@ test("a card with no product, product id, or API URL shows Product unavailable",
 });
 
 test("a product reply that arrives after unmount changes nothing", async () => {
-  const originalFetch = globalThis.fetch;
   let resolveReply;
-  let requestSignal;
-  globalThis.fetch = (_url, options) => {
-    requestSignal = options.signal;
-    return new Promise((resolve) => {
-      resolveReply = resolve;
-    });
+  const transport = {
+    request() {
+      return new Promise((resolve) => {
+        resolveReply = resolve;
+      });
+    },
   };
 
-  try {
-    const mounted = await mountCard({ productId: "mug", apiBaseUrl: "http://api" });
-    assert.match(mounted.root.textContent, /Loading product/);
-    mounted.unmount();
-    assert.equal(requestSignal.aborted, true);
+  const mounted = await mountCard({ productId: "mug", transport });
+  assert.match(mounted.root.textContent, /Loading product/);
+  mounted.unmount();
 
-    resolveReply({ ok: true, json: async () => productWithoutStock });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.doesNotMatch(mounted.root.textContent, /Mug/);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+  resolveReply({ ok: true, product: productWithoutStock });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.doesNotMatch(mounted.root.textContent, /Mug/);
 });

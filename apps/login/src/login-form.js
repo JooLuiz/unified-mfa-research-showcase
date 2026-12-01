@@ -1,8 +1,32 @@
+/**
+ * Login form remote.
+ * Role: Collects credentials, sends the login read, and hands the token and user to the host.
+ * Not in this file: Token storage or redirects (each host shell), or which channel carries the
+ *   login (@shared/server-events).
+ * Key dependencies: @shared/session-events requestLogin; @shared/server-events createServerEvents.
+ * See also: apps/ecommerce-shell/src/pages/authenticationPages.js.
+ */
+
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { requestLogin } from "@shared/session-events";
+import { createServerEvents } from "@shared/server-events";
 import "./styles.css";
 
-function LoginFormView({ apiBaseUrl, onLoginSuccess, onCancel, redirectAfterLogin }) {
+const LOGIN_FAILURE_MESSAGES = {
+  "invalid-credentials": "Invalid credentials",
+};
+
+/**
+ * @param {{ request: Function } | undefined} transport - Host transport, if the host passed one.
+ * @param {string} apiBaseUrl - Mock API base URL for the form's own transport.
+ * @returns {{ request: Function }} Transport for the login.
+ */
+function resolveLoginTransport(transport, apiBaseUrl) {
+  return transport || createServerEvents({ getApiBaseUrl: () => apiBaseUrl });
+}
+
+function LoginFormView({ apiBaseUrl, transport, onLoginSuccess, onCancel, redirectAfterLogin }) {
   const [usernameValue, setUsernameValue] = useState("");
   const [passwordValue, setPasswordValue] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -23,31 +47,25 @@ function LoginFormView({ apiBaseUrl, onLoginSuccess, onCancel, redirectAfterLogi
     setErrorMessage("");
 
     try {
-      const loginResponse = await fetch(`${apiBaseUrl}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: trimmedUsername,
-          password: trimmedPassword,
-        }),
+      const outcome = await requestLogin(resolveLoginTransport(transport, apiBaseUrl), {
+        username: trimmedUsername,
+        password: trimmedPassword,
       });
 
-      if (!loginResponse.ok) {
-        const errorPayload = await loginResponse.json().catch(() => ({}));
-        setErrorMessage(errorPayload.message || "Invalid credentials.");
+      if (!outcome.ok) {
+        setErrorMessage(
+          LOGIN_FAILURE_MESSAGES[outcome.code] || `Unable to log in: ${outcome.code}`,
+        );
         return;
       }
 
-      const loginPayload = await loginResponse.json();
       if (typeof onLoginSuccess === "function") {
         onLoginSuccess({
-          token: loginPayload.token,
-          user: loginPayload.user,
+          token: outcome.session.token,
+          user: outcome.session.user,
           redirectAfterLogin,
         });
       }
-    } catch (error) {
-      setErrorMessage(`Unable to log in: ${error.message}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -111,6 +129,7 @@ export function mountLoginForm(containerElement, props) {
   root.render(
     <LoginFormView
       apiBaseUrl={props.apiBaseUrl}
+      transport={props.transport}
       onLoginSuccess={props.onLoginSuccess}
       onCancel={props.onCancel}
       redirectAfterLogin={props.redirectAfterLogin}

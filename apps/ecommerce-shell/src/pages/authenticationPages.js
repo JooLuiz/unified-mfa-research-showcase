@@ -13,6 +13,7 @@ import {
   consumePostLoginRedirect,
 } from "../utils/authActions";
 import { MOCK_API_BASE_URL } from "../utils/constants";
+import { shellTransport } from "../events/eventBus";
 import { publishNotification } from "../notifications/notificationAdapter";
 import { mergeGuestCartOnLogin, scheduleCartPersist } from "../utils/cartSync";
 
@@ -39,6 +40,7 @@ async function renderLoginPage(appState, pageMount, modules, activeCleanupFuncti
   activeCleanupFunctions.push(
     modules.mountLoginForm(loginMount, {
       apiBaseUrl: MOCK_API_BASE_URL,
+      transport: shellTransport,
       redirectAfterLogin: consumePostLoginRedirect(),
       onLoginSuccess: async ({ token, user, redirectAfterLogin }) => {
         const mergeResult = await mergeGuestCartOnLogin(appState, token, user?.id || null);

@@ -57,6 +57,7 @@ module.exports = applyE2eCoverage({
         "@angular/platform-browser": { singleton: true },
         rxjs: { singleton: true },
         "zone.js": { singleton: true },
+        "@shared/server-events": { singleton: true },
       },
     }),
     new AngularWebpackPlugin({

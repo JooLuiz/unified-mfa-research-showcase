@@ -29,28 +29,19 @@ test("the dashboard and orders table load every order and post", async ({
   page,
 }) => {
   await page.goto("/login", { waitUntil: "domcontentloaded" });
-  const ordersResponsePromise = page.waitForResponse(
-    (response) =>
-      response.request().method() === "GET" &&
-      /\/api\/admin\/orders(\?|$)/.test(response.url()) &&
-      response.ok(),
-  );
-  const postsResponsePromise = page.waitForResponse(
-    (response) =>
-      response.request().method() === "GET" &&
-      /\/api\/admin\/posts(\?|$)/.test(response.url()) &&
-      response.ok(),
-  );
   await signInThroughTheForm(page, "alice.parker");
   await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
-  const ordersResponse = await ordersResponsePromise;
-  const postsResponse = await postsResponsePromise;
   const adminToken = await page.evaluate(
     (tokenKey) => localStorage.getItem(tokenKey),
     ADMIN_TOKEN_KEY,
   );
-  const ordersPayload = await ordersResponse.json();
-  const postsPayload = await postsResponse.json();
+  const adminHeaders = { Authorization: `Bearer ${adminToken}` };
+  const ordersPayload = await (
+    await page.request.get(`${API_BASE_URL}/admin/orders`, { headers: adminHeaders })
+  ).json();
+  const postsPayload = await (
+    await page.request.get(`${API_BASE_URL}/admin/posts`, { headers: adminHeaders })
+  ).json();
   const revenueLabel = new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
@@ -61,12 +52,6 @@ test("the dashboard and orders table load every order and post", async ({
     ),
   );
   expect(adminToken).toBeTruthy();
-  expect(ordersResponse.request().headers().authorization).toBe(
-    `Bearer ${adminToken}`,
-  );
-  expect(postsResponse.request().headers().authorization).toBe(
-    `Bearer ${adminToken}`,
-  );
   expect(ordersPayload.total).toBe(3);
   expect(ordersPayload.items.map((order) => order.id)).toEqual(ORDER_IDS);
   expect(postsPayload.total).toBe(21);

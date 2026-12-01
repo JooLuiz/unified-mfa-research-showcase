@@ -13,6 +13,7 @@ import {
   consumePostLoginRedirect,
 } from "../utils/authActions";
 import { MOCK_API_BASE_URL } from "../utils/constants";
+import { shellTransport } from "../events/eventBus";
 import { publishNotification } from "../notifications/notificationAdapter";
 
 /**
@@ -43,6 +44,7 @@ async function renderLoginPage(
   activeCleanupFunctions.push(
     modules.mountLoginForm(loginMount, {
       apiBaseUrl: MOCK_API_BASE_URL,
+      transport: shellTransport,
       redirectAfterLogin: consumePostLoginRedirect(),
       onLoginSuccess: ({ token, user, redirectAfterLogin }) => {
         setAuthSession(appState, { token, user });

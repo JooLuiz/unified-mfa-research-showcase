@@ -38,3 +38,12 @@ export declare function requestAdminOrderStatusChange(
   transport: OrderStatusTransport,
   input: { orderId: string; status: string },
 ): Promise<{ ok: true; order: object } | { ok: false; code: string }>;
+
+export declare function requestOrders(
+  transport: OrderStatusTransport,
+): Promise<{ ok: true; orders: { items: object[] } } | { ok: false; code: string }>;
+
+export declare function requestOrder(
+  transport: OrderStatusTransport,
+  orderId: string,
+): Promise<{ ok: true; order: object } | { ok: false; code: string }>;

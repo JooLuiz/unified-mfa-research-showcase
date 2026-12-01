@@ -2,7 +2,8 @@
  * Verifies a rejected account refresh signs the viewer out.
  * Role: Locks the session outcomes of the social auth helpers.
  * Not in this file: The login form.
- * Key dependencies: node:test; src/utils/authActions.js; test/support/loadAppModule.js.
+ * Key dependencies: node:test; src/utils/authActions.js; test/support/loadAppModule.js;
+ *   test/support/createRecordingTransport.js.
  * See also: src/utils/authActions.js.
  */
 
@@ -10,6 +11,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import "../../../../test/support/installBrowserGlobals.js";
 import { loadAppModule } from "../../../../test/support/loadAppModule.js";
+import { createRecordingTransport } from "../../../../test/support/createRecordingTransport.js";
+
+const { installShellTransport, shellTransport: originalShellTransport } = await loadAppModule(
+  new URL("../events/eventBus.js", import.meta.url).href,
+);
 
 const {
   consumePostLoginRedirect,
@@ -22,7 +28,6 @@ const {
 } = await loadAppModule(new URL("./authActions.js", import.meta.url).href);
 
 test("a rejected account refresh signs the viewer out, and a failed refresh keeps the previous user", async () => {
-  const originalFetch = globalThis.fetch;
   const originalWarn = console.warn;
   console.warn = () => {};
   const appState = { authToken: "token-01", currentUser: { id: "u-01", fullName: "Bruno" } };
@@ -38,23 +43,20 @@ test("a rejected account refresh signs the viewer out, and a failed refresh keep
 
   appState.authToken = "token-01";
   appState.currentUser = { id: "u-01", fullName: "Bruno" };
-  globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({}) });
+  installShellTransport(createRecordingTransport({ requestReply: { ok: false, code: "unauthorized" } }));
   try {
     await refreshCurrentUserFromApi(appState);
     assert.equal(appState.authToken, null);
 
     appState.authToken = "token-01";
     appState.currentUser = { id: "u-01", fullName: "Bruno" };
-    globalThis.fetch = async () => {
-      throw new Error("offline");
-    };
+    installShellTransport(createRecordingTransport({ requestReply: { ok: false, code: "network-error" } }));
     await refreshCurrentUserFromApi(appState);
     assert.equal(appState.currentUser.fullName, "Bruno");
 
-    globalThis.fetch = async () => ({
-      ok: true,
-      json: async () => ({ id: "u-01", fullName: "Bruno Silva" }),
-    });
+    installShellTransport(
+      createRecordingTransport({ requestReply: { ok: true, user: { id: "u-01", fullName: "Bruno Silva" } } }),
+    );
     await refreshCurrentUserFromApi(appState);
     assert.equal(appState.currentUser.fullName, "Bruno Silva");
     assert.equal(isAuthenticated(appState), true);
@@ -76,7 +78,7 @@ test("a rejected account refresh signs the viewer out, and a failed refresh keep
     rememberPostLoginRedirect("");
     assert.equal(consumePostLoginRedirect(), null);
   } finally {
-    globalThis.fetch = originalFetch;
+    installShellTransport(originalShellTransport);
     console.warn = originalWarn;
   }
 });

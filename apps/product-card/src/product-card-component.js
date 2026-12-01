@@ -2,14 +2,16 @@
  * Product card Vue component for catalog browsing and explicit action intents.
  * Role: Renders a product card and publishes catalog.product-open-requested or cart.item-add-requested to the host shell.
  * Not in this file: The in-page transport (@shared/server-events) or cart state ownership.
- * Key dependencies: @shared/server-events createPageEvents; @shared/catalog-events; @shared/stock-events (via useProductAvailability).
- * See also: src/product-card.js; src/useProductAvailability.js.
+ * Key dependencies: @shared/server-events createPageEvents; @shared/catalog-events; src/useProductRecord.js
+ *   (the product read; a host may pass its own transport prop); @shared/stock-events (via useProductAvailability).
+ * See also: src/product-card.js; src/useProductAvailability.js; src/useProductRecord.js.
  */
 
-import { computed, h, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, h, ref, watch } from "vue";
 import { createPageEvents } from "@shared/server-events";
 import { createCatalogEvents } from "@shared/catalog-events";
 import { useProductAvailability } from "./useProductAvailability";
+import { useProductRecord } from "./useProductRecord";
 
 const { publishProductOpenRequested, publishCartItemAddRequested } =
   createCatalogEvents(createPageEvents());
@@ -21,16 +23,6 @@ const normalizeQuantity = (nextQuantity) => {
   }
   return Math.floor(parsedQuantity);
 };
-
-async function fetchProductById(apiBaseUrl, productId, signal) {
-  const response = await fetch(`${apiBaseUrl}/products/${productId}`, { signal });
-  if (!response.ok) {
-    throw new Error(
-      `fetchProductById - request failed: ${response.status} ${response.statusText}`,
-    );
-  }
-  return response.json();
-}
 
 export const ProductCardComponent = {
   props: {
@@ -45,6 +37,10 @@ export const ProductCardComponent = {
     apiBaseUrl: {
       type: String,
       default: "",
+    },
+    transport: {
+      type: Object,
+      default: null,
     },
     defaultQuantity: {
       type: Number,
@@ -71,10 +67,7 @@ export const ProductCardComponent = {
   },
   setup(props) {
     const quantityValue = ref(normalizeQuantity(props.defaultQuantity));
-    const productData = ref(props.product || null);
-    const isLoading = ref(false);
-    const loadError = ref(null);
-    let activeAbortController = null;
+    const { productData, isLoading, loadError, loadProduct } = useProductRecord(props);
 
     const { availableCount } = useProductAvailability({
       productRef: productData,
@@ -89,65 +82,8 @@ export const ProductCardComponent = {
       availableCount.value === null ? "" : `${availableCount.value} available`,
     );
 
-    const loadProduct = async () => {
-      if (props.product) {
-        productData.value = props.product;
-        isLoading.value = false;
-        loadError.value = null;
-        return;
-      }
-
-      if (!props.productId || !props.apiBaseUrl) {
-        productData.value = null;
-        return;
-      }
-
-      if (activeAbortController) {
-        activeAbortController.abort();
-      }
-
-      const abortController = new AbortController();
-      activeAbortController = abortController;
-      isLoading.value = true;
-      loadError.value = null;
-
-      try {
-        const fetchedProduct = await fetchProductById(
-          props.apiBaseUrl,
-          props.productId,
-          abortController.signal,
-        );
-        if (!abortController.signal.aborted) {
-          productData.value = fetchedProduct;
-        }
-      } catch (error) {
-        if (error.name === "AbortError") {
-          return;
-        }
-        console.warn("loadProduct - error");
-        console.warn(error);
-        loadError.value = error;
-        productData.value = null;
-      } finally {
-        if (activeAbortController === abortController) {
-          activeAbortController = null;
-        }
-        if (!abortController.signal.aborted) {
-          isLoading.value = false;
-        }
-      }
-    };
-
-    onMounted(loadProduct);
-    onUnmounted(() => {
-      if (activeAbortController) {
-        activeAbortController.abort();
-        activeAbortController = null;
-      }
-    });
-
     watch(
-      () => [props.product, props.productId, props.apiBaseUrl],
+      () => [props.product, props.productId, props.apiBaseUrl, props.transport],
       () => {
         quantityValue.value = normalizeQuantity(props.defaultQuantity);
         loadProduct();
