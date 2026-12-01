@@ -15,6 +15,7 @@ const INVALID_ACTOR_CODE = "invalid-actor";
 const ADMIN_REQUIRED_CODE = "admin-required";
 const STOCK_HOLDER_MISSING_CODE = "stock-holder-missing";
 const INVALID_REQUEST_CODE = "invalid-request";
+const FORBIDDEN_CODE = "forbidden";
 
 /**
  * Finds one user record by id.
@@ -30,6 +31,7 @@ async function findUserById(jsonStore, userId) {
 
 module.exports = {
   ADMIN_REQUIRED_CODE,
+  FORBIDDEN_CODE,
   INVALID_ACTOR_CODE,
   INVALID_REQUEST_CODE,
   ORDER_NOT_FOUND_CODE,

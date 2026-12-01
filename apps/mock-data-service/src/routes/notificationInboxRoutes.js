@@ -10,10 +10,8 @@
 const express = require("express");
 const { resolveAuthenticatedUserId } = require("../domain/auth");
 const { generateIdentifier } = require("../domain/identifiers");
-const {
-  listNotificationsForUser,
-  NOTIFICATION_FORBIDDEN_CODE,
-} = require("../domain/notificationInbox");
+const { listNotificationsForShell } = require("../domain/listNotifications");
+const { NOTIFICATION_FORBIDDEN_CODE } = require("../domain/notificationInbox");
 const {
   ALLOWED_SHELLS,
   markAllNotificationsReadForUser,
@@ -21,7 +19,6 @@ const {
 } = require("../domain/markNotificationRead");
 const { INVALID_REQUEST_CODE } = require("../domain/useCaseCodes");
 
-const NOTIFICATION_INBOX_FILE_NAME = "notificationInbox.json";
 const NOTIFICATION_SSE_HEARTBEAT_INTERVAL_MS = 20_000;
 const MARK_READ_FAILURE_STATUSES = Object.freeze({
   [NOTIFICATION_FORBIDDEN_CODE]: 403,
@@ -76,22 +73,17 @@ function createNotificationInboxRouter(jsonStore, notificationInboxEventStream) 
         return;
       }
 
-      const shell = typeof request.query.shell === "string" ? request.query.shell : "";
-      if (!ALLOWED_SHELLS.has(shell)) {
+      const listResult = await listNotificationsForShell({
+        jsonStore,
+        userId,
+        shell: request.query.shell,
+      });
+      if (!listResult.ok) {
         response.status(400).json({ message: "Valid shell query parameter required" });
         return;
       }
 
-      const inboxData = await jsonStore.readJsonFileWithDefault(
-        NOTIFICATION_INBOX_FILE_NAME,
-        [],
-      );
-      const userNotifications = listNotificationsForUser(inboxData, userId, shell);
-
-      response.json({
-        total: userNotifications.length,
-        items: userNotifications,
-      });
+      response.json(listResult.result);
     } catch (error) {
       response.status(500).json({
         message: "Unable to load notifications",

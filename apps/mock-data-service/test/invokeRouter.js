@@ -79,6 +79,7 @@ function silentStream() {
   return {
     broadcastCartChanged() {},
     broadcastEvent() {},
+    broadcastPostCreated() {},
     broadcastStockChanged() {},
     broadcastSessionRevoked() {},
     broadcastNotificationChanged() {},
