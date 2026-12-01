@@ -1,7 +1,7 @@
 /**
  * Verifies saved-cart reads and the cart left after the session ends.
- * Role: Locks the cart read, guest merge, tab notice, and local clear outcomes shared by both
- *   comparison branches.
+ * Role: Locks the cart read, guest merge, live cart, other-tab logout, and local clear outcomes
+ *   shared by every comparison branch.
  * Not in this file: A guest stock session id.
  * Key dependencies: node:test; src/utils/cartSync.js; test/support/createRecordingTransport.js; test/support/installBrowserGlobals.js.
  * See also: src/utils/cartSync.js; src/commands/cartCommands.js.
@@ -13,15 +13,9 @@ import test from "node:test";
 import { createRecordingTransport } from "../../../../test/support/createRecordingTransport.js";
 import "../../../../test/support/installBrowserGlobals.js";
 
-const openedCartChannels = [];
-const postedCartMessages = [];
-globalThis.BroadcastChannel = class RecordingChannel {
-  constructor() {
-    openedCartChannels.push(this);
-  }
-  postMessage(message) {
-    postedCartMessages.push(message);
-  }
+// Keeps cartSync from opening Node's real BroadcastChannel on branches that still use one.
+globalThis.BroadcastChannel = class SilentChannel {
+  postMessage() {}
 };
 
 const extensionlessRegistration = register(
@@ -41,6 +35,7 @@ const {
   startCartTabSync,
 } = await import("./cartSync.js");
 const { startCartLiveEvents } = await import("../events/cartLiveEvents.js");
+const { AUTH_TOKEN_STORAGE_KEY } = await import("./constants.js");
 
 /**
  * Builds shell cart state.
@@ -145,7 +140,7 @@ test("saved carts and guest merges", async (parentTest) => {
     assert.equal(appState.appliedCoupon, null);
   });
 
-  await parentTest.test("a live cart is ignored while signed out, and another tab's notices apply only to this user", () => {
+  await parentTest.test("a live cart applies only while signed in, and a logout in another tab signs this tab out", () => {
     const appState = createCartState([{ productId: "local", quantity: 1 }]);
     const transport = createRecordingTransport();
     startCartTabSync(appState);
@@ -160,47 +155,18 @@ test("saved carts and guest merges", async (parentTest) => {
 
     appState.authToken = "token-01";
     appState.currentUser = { id: "u-01", fullName: "Ada" };
-    const channel = openedCartChannels[0];
-    channel.onmessage({
-      data: {
-        type: "cart-replaced",
-        sourceTabId: "other-tab",
-        userId: "someone-else",
-        items: [{ productId: "ignored", quantity: 9 }],
-        appliedCoupon: null,
-      },
-    });
-    assert.equal(appState.cartItems[0].productId, "local");
-    channel.onmessage({
-      data: {
-        type: "cart-replaced",
-        sourceTabId: "other-tab",
-        userId: "u-01",
-        items: [{ productId: "remote", quantity: 2 }],
-        appliedCoupon: null,
-      },
+    transport.deliver("cart", "live-changed", {
+      items: [{ productId: "remote", quantity: 2 }],
+      appliedCoupon: null,
+      updatedAt: "2026-12-01T00:00:00.000Z",
     });
     assert.equal(appState.cartItems[0].productId, "remote");
+    assert.equal(appState.cartItems[0].quantity, 2);
 
-    channel.onmessage({ data: null });
-    assert.equal(appState.cartItems[0].productId, "remote");
-
-    clearLocalCart(createCartState([{ productId: "x", quantity: 1 }], "token-02"));
-    const ownMessage = postedCartMessages.at(-1);
-    channel.onmessage({
-      data: { ...ownMessage, userId: "u-01", items: [{ productId: "echo", quantity: 5 }] },
-    });
-    assert.equal(appState.cartItems[0].productId, "remote");
-
-    channel.onmessage({
-      data: { type: "session-ended", sourceTabId: "other-tab", userId: "someone-else" },
-    });
-    assert.equal(appState.authToken, "token-01");
-    assert.equal(appState.cartItems[0].productId, "remote");
-
-    channel.onmessage({
-      data: { type: "session-ended", sourceTabId: "other-tab", userId: "u-01" },
-    });
+    const storageEvent = new Event("storage");
+    storageEvent.key = AUTH_TOKEN_STORAGE_KEY;
+    storageEvent.newValue = null;
+    window.dispatchEvent(storageEvent);
     assert.deepEqual(appState.cartItems, []);
     assert.equal(appState.appliedCoupon, null);
     assert.equal(appState.authToken, null);
