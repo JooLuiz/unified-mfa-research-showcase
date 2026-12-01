@@ -46,15 +46,7 @@ test("the bell and inbox load the saved admin notice", async ({ page }) => {
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
   await page.goto("/login", { waitUntil: "domcontentloaded" });
-  const inboxResponse = page.waitForResponse(
-    (response) =>
-      response.request().method() === "GET" &&
-      /\/api\/notifications\?shell=admin$/.test(response.url()) &&
-      response.ok(),
-  );
   await signInThroughTheForm(page);
-  const inboxPayload = await (await inboxResponse).json();
-  expect(inboxPayload.items.map((item) => item.title)).toEqual(["New post"]);
   const bell = page.getByRole("button", { name: "Notifications" });
   await expect(bell.locator(".notification-bell-badge")).toHaveText("1");
   await bell.click();

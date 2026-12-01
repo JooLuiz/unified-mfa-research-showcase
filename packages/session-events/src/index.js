@@ -15,3 +15,4 @@ export {
   subscribeToSessionRevoked,
 } from "./sessionEventsClient.js";
 export { requestSignOutEverywhere } from "./sessionRevocationCommands.js";
+export { requestCurrentUser, requestLogin } from "./accountReads.js";

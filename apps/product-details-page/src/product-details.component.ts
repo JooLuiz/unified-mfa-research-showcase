@@ -28,7 +28,7 @@ import type {
   Product,
 } from "./product-details.types";
 import {
-  fetchProductById,
+  loadProductById,
   ProductRequestTracker,
   readProductIdFromQueryParams,
 } from "./product-loader";
@@ -170,7 +170,7 @@ export class ProductDetailsComponent implements AfterViewInit, OnChanges, OnDest
     this.isMissingProductId = false;
     this.cleanupSimilarProductsView();
 
-    fetchProductById(currentApiBaseUrl, currentProductId, abortController.signal)
+    loadProductById(currentApiBaseUrl, currentProductId)
       .then((fetchedProduct) => {
         if (abortController.signal.aborted) {
           return;
@@ -187,7 +187,7 @@ export class ProductDetailsComponent implements AfterViewInit, OnChanges, OnDest
         }
       })
       .catch((error: Error) => {
-        if (error.name === "AbortError") {
+        if (abortController.signal.aborted) {
           return;
         }
         console.warn("loadProductIfNeeded - error");

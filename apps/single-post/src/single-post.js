@@ -11,6 +11,7 @@ import "./styles.css";
  *   postId: string,
  *   apiBaseUrl: string,
  *   authToken?: string,
+ *   transport?: { request: Function },
  *   currentUserId?: string,
  *   navigate?: (path: string) => void,
  *   canLike?: boolean
@@ -24,6 +25,7 @@ export function mountSinglePost(containerElement, props) {
       postId={props?.postId}
       apiBaseUrl={props?.apiBaseUrl}
       authToken={props?.authToken}
+      transport={props?.transport}
       currentUserId={props?.currentUserId}
       canLike={props?.canLike}
     />,

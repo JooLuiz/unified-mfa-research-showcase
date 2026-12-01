@@ -1,9 +1,15 @@
 const { test, expect } = require("../../fixtures");
 const { restoreMockData } = require("../../support/reset-mock-data");
+const { removeStoredUser } = require("../../support/edit-mock-data");
 
-// IR-EXPORT-03 - A CSV download the server rejects shows the error and does not save a file.
+// IR-EXPORT-03 - A CSV download the server rejects (the account no longer exists) shows the error and does not save a file.
 
 test.beforeEach(() => {
+  restoreMockData();
+});
+
+// This spec edits stored data, so later specs that do not reset it start from the seed.
+test.afterEach(() => {
   restoreMockData();
 });
 
@@ -17,16 +23,6 @@ async function openAliceAccount(page) {
   await expect(page.getByRole("heading", { name: "My Orders" })).toBeVisible();
 }
 
-async function abortOrderExport(page) {
-  await page.route("**/api/exports/**", async (route) => {
-    if (route.request().method() !== "GET") {
-      await route.continue();
-      return;
-    }
-    await route.abort();
-  });
-}
-
 test("a rejected order export shows the error and does not download a file", async ({
   page,
 }) => {
@@ -35,7 +31,7 @@ test("a rejected order export shows the error and does not download a file", asy
     downloads.push(download.suggestedFilename());
   });
   await openAliceAccount(page);
-  await abortOrderExport(page);
+  await removeStoredUser("alice.parker");
   await page.getByRole("button", { name: "Export CSV" }).click();
   const toast = page
     .locator(".notification-toast")

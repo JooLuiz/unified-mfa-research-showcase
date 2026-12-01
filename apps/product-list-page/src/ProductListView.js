@@ -28,6 +28,7 @@ const { publishFiltersApplyRequested } = createCatalogEvents(createPageEvents())
  * @param {Array} [props.products] - Host-provided products; disables fetching when set.
  * @param {Array} [props.categories] - Host-provided categories; disables fetching when set.
  * @param {string} [props.apiBaseUrl] - Mock API base URL.
+ * @param {{ request: Function }} [props.transport] - Host transport for catalog reads.
  * @param {object} [props.initialFilters] - Initial filter values from the host.
  * @param {string} [props.initialSort] - Initial sort key from the host.
  * @returns {JSX.Element} Product list page.
@@ -36,6 +37,7 @@ function ProductListView({
   products,
   categories,
   apiBaseUrl,
+  transport,
   initialFilters,
   initialSort,
 }) {
@@ -73,6 +75,7 @@ function ProductListView({
     hasProvidedProducts,
   } = useProductListData({
     apiBaseUrl,
+    transport,
     providedProducts: products,
     providedCategories: categories,
     activeFilters,

@@ -18,17 +18,17 @@ import {
 } from "./order-details-renderers";
 
 /**
- * Copy for a failed order fetch. A 403 stays on this page; the shell owns login redirects.
+ * Copy for a failed order read. A forbidden order stays on this page; the shell owns login redirects.
  *
- * @param {Error & { status?: number }} loadError - Failure from fetchOrderById, with the HTTP status attached.
+ * @param {{ code?: string }} loadError - Failed read outcome.
  * @returns {string} Message for the empty order-details state.
  */
 function orderLoadFailureMessage(loadError) {
-  if (loadError?.status === 403) {
+  if (loadError?.code === "forbidden") {
     return "This order belongs to another account.";
   }
 
-  if (loadError?.status === 404) {
+  if (loadError?.code === "not-found") {
     return "Order not found.";
   }
 
@@ -38,7 +38,7 @@ function orderLoadFailureMessage(loadError) {
 /**
  * Order details component.
  * Props: order (object, optional pre-loaded order), apiBaseUrl (string), actor ("customer" or "admin"),
- *   authToken (string, optional override), transport (object with request, the host shell event interface),
+ *   transport (object with request, the host shell event interface that carries the session),
  *   onStatusRejected (function, called for either actor's rejected status write).
  * Renders: loading, missing-id, forbidden, not-found, generic error, or the full order details section.
  */
@@ -55,10 +55,6 @@ const OrderDetailsComponent = {
     actor: {
       type: String,
       default: "customer",
-    },
-    authToken: {
-      type: String,
-      default: "",
     },
     transport: {
       type: Object,

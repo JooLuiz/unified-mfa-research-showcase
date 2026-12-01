@@ -14,3 +14,4 @@ export {
   isValidPostSubmittedRequest,
 } from "./communityEventsContracts.js";
 export { createCommunityEvents } from "./createCommunityEvents.js";
+export { requestPost, requestPosts } from "./postReads.js";

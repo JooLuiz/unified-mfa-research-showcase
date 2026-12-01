@@ -2,7 +2,8 @@
  * Verifies the product card states a shopper can see.
  * Role: Locks missing price, missing image, unavailable, add-to-cart, failed and replaced loads, and quantity limits.
  * Not in this file: How availability updates arrive after the card has loaded.
- * Key dependencies: node:test; vue; src/product-card-component.js; test/support/installDomDocument.js; test/support/loadAppModule.js.
+ * Key dependencies: node:test; vue; src/product-card-component.js; test/support/installDomDocument.js; test/support/loadAppModule.js;
+ *   test/support/createRecordingTransport.js.
  * See also: src/product-card-component.js.
  */
 
@@ -11,6 +12,7 @@ import test from "node:test";
 import "../../../test/support/installBrowserGlobals.js";
 import { findElement, installDomDocument } from "../../../test/support/installDomDocument.js";
 import { loadAppModule } from "../../../test/support/loadAppModule.js";
+import { createRecordingTransport } from "../../../test/support/createRecordingTransport.js";
 
 installDomDocument();
 const { createApp, h, nextTick, reactive } = await import("vue");
@@ -130,27 +132,10 @@ async function mountReactiveCard(initialProps) {
   };
 }
 
-/** Lets pending fetch promises settle and Vue re-render. */
+/** Lets pending request promises settle and Vue re-render. */
 async function flushRequests() {
   await new Promise((resolve) => setTimeout(resolve, 0));
   await nextTick();
-}
-
-/**
- * Replaces fetch for one test and restores it afterwards.
- *
- * @param {(url: string, options: object) => Promise<object>} fetchStub - Stand-in fetch.
- * @param {() => Promise<void>} run - Test body.
- * @returns {Promise<void>}
- */
-async function withFetch(fetchStub, run) {
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = fetchStub;
-  try {
-    await run();
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
 }
 
 /**
@@ -185,44 +170,43 @@ function readQuantity(root) {
 }
 
 test("a failed product request shows Product unavailable", async () => {
-  await withFetch(async () => ({ ok: false, status: 500, statusText: "Error", json: async () => ({}) }), async () => {
-    const mounted = await mountCard({ productId: "mug", apiBaseUrl: "http://api" });
-    try {
-      await flushRequests();
-      assert.match(mounted.root.textContent, /Product unavailable\./);
-    } finally {
-      mounted.unmount();
-    }
-  });
+  const transport = createRecordingTransport({ requestReply: { ok: false, code: "request-failed" } });
+  const mounted = await mountCard({ productId: "mug", transport });
+  try {
+    await flushRequests();
+    assert.match(mounted.root.textContent, /Product unavailable\./);
+    assert.deepEqual(transport.published[0].payload, { productId: "mug" });
+  } finally {
+    mounted.unmount();
+  }
 });
 
-test("a new product id cancels the pending load and requests the new product", async () => {
+test("a new product id ignores the pending load and shows the new product outcome", async () => {
   const requests = [];
-  await withFetch((url, options) => {
-    requests.push({ url: String(url), signal: options.signal });
-    if (requests.length === 1) {
-      return new Promise((_resolve, reject) => {
-        options.signal.addEventListener("abort", () => {
-          const abortError = new Error("aborted");
-          abortError.name = "AbortError";
-          reject(abortError);
+  const transport = {
+    request(message) {
+      requests.push(message.payload.productId);
+      if (requests.length === 1) {
+        return new Promise((resolve) => {
+          requests.resolveFirst = resolve;
         });
-      });
-    }
-    return Promise.resolve({ ok: false, status: 404, statusText: "Not Found", json: async () => ({}) });
-  }, async () => {
-    const mounted = await mountReactiveCard({ productId: "mug", apiBaseUrl: "http://api" });
-    try {
-      mounted.state.productId = "lamp";
-      await nextTick();
-      await flushRequests();
-      assert.equal(requests[0].signal.aborted, true);
-      assert.match(requests[1].url, /\/products\/lamp$/);
-      assert.match(mounted.root.textContent, /Product unavailable\./);
-    } finally {
-      mounted.unmount();
-    }
-  });
+      }
+      return Promise.resolve({ ok: false, code: "not-found" });
+    },
+  };
+  const mounted = await mountReactiveCard({ productId: "mug", transport });
+  try {
+    mounted.state.productId = "lamp";
+    await nextTick();
+    await flushRequests();
+    requests.resolveFirst({ ok: true, product: { id: "mug", name: "Late Mug", price: 1 } });
+    await flushRequests();
+    assert.deepEqual(requests.slice(0, 2), ["mug", "lamp"]);
+    assert.match(mounted.root.textContent, /Product unavailable\./);
+    assert.doesNotMatch(mounted.root.textContent, /Late Mug/);
+  } finally {
+    mounted.unmount();
+  }
 });
 
 test("a new product resets the selected quantity", async () => {

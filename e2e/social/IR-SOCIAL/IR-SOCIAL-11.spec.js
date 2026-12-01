@@ -7,17 +7,8 @@ test.beforeEach(() => {
   restoreMockData();
 });
 
-test("an unknown post id shows the failed status", async ({ page }) => {
+test("an unknown post id shows that the post was not found", async ({ page }) => {
   await page.goto("/posts/post-missing", { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".single-post-error")).toHaveText(
-    "Failed to load post: 404",
-  );
-  await expect(page.locator(".single-post-card")).toHaveCount(0);
-});
-
-test("a post request that never arrives shows the error copy", async ({ page }) => {
-  await page.route("**/api/posts/post-01", (route) => route.abort());
-  await page.goto("/posts/post-01", { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".single-post-error")).toBeVisible();
+  await expect(page.locator(".single-post-error")).toHaveText("Post not found.");
   await expect(page.locator(".single-post-card")).toHaveCount(0);
 });

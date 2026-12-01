@@ -29,7 +29,7 @@ import type {
   ProductShowcaseConfiguration,
   Showcase,
 } from "./showcase-types";
-import { fetchShowcaseById, ShowcaseRequestTracker } from "./showcase-loader";
+import { loadShowcaseById, ShowcaseRequestTracker } from "./showcase-loader";
 import { ProductCardSlotMounter } from "./product-card-mounter";
 
 @Component({
@@ -203,7 +203,7 @@ export class ProductShowcaseElementComponent
     this.isLoading = true;
     this.hasLoadError = false;
 
-    fetchShowcaseById(apiBaseUrl, showcaseId, abortController.signal)
+    loadShowcaseById(apiBaseUrl, showcaseId)
       .then((fetchedShowcase) => {
         if (abortController.signal.aborted) {
           return;
@@ -214,7 +214,7 @@ export class ProductShowcaseElementComponent
         this.scheduleRenderCards();
       })
       .catch((error: Error) => {
-        if (error.name === "AbortError") {
+        if (abortController.signal.aborted) {
           return;
         }
         console.warn("loadShowcaseIfNeeded - error");

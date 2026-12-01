@@ -59,3 +59,14 @@ export function isValidPostSubmittedRequest(
 ): value is PostSubmittedRequest;
 
 export function createCommunityEvents(input: CommunityMeshClient): CommunityEvents;
+
+export type PostReadTransport = {
+  request(message: { topic: string; event: string; payload?: object }): Promise<{ ok: boolean; code?: string }>;
+};
+export function requestPosts(
+  transport: PostReadTransport,
+): Promise<{ ok: true; posts: { total: number; items: object[] } } | { ok: false; code: string }>;
+export function requestPost(
+  transport: PostReadTransport,
+  postId: string,
+): Promise<{ ok: true; post: object } | { ok: false; code: string }>;

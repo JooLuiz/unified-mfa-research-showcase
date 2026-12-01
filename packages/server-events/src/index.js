@@ -18,3 +18,4 @@ export {
   readJsonOutcome,
 } from "./eventEndpoints.js";
 export { downloadCsvFile } from "./downloadCsvFile.js";
+export { createResourceRead } from "./createResourceRead.js";

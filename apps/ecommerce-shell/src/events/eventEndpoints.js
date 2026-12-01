@@ -114,9 +114,10 @@ function createEcommerceEndpoints() {
         networkResult() {
           return { ok: false };
         },
-        fulfill(response, payload) {
+        async fulfill(response, payload) {
           const fileName = csvExportByKind[payload.kind]?.fileName || "export.csv";
-          return downloadCsvFile(response, fileName);
+          const csvText = response.ok ? await response.text() : null;
+          return downloadCsvFile(csvText, fileName);
         },
       },
     },

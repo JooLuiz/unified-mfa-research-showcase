@@ -1,6 +1,6 @@
 /**
  * Verifies how a JSON read response becomes a caller outcome.
- * Role: Locks readJsonOutcome, the one response reader shared by both comparison branches.
+ * Role: Locks readJsonOutcome and readResourceOutcome, the response readers shared by both comparison branches.
  * Not in this file: The other readers, whose input differs by branch (HTTP response vs gateway reply).
  * Key dependencies: node:test; src/readResponse.js.
  * See also: src/readResponse.js.
@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readJsonOutcome } from "./readResponse.js";
+import { readJsonOutcome, readResourceOutcome } from "./readResponse.js";
 
 /**
  * Builds a fetch-like response.
@@ -34,5 +34,18 @@ test("a JSON read maps each response to the outcome a caller sees", async () => 
   ];
   for (const [response, outcome] of cases) {
     assert.deepEqual(await readJsonOutcome(createResponse(response), "order"), outcome);
+  }
+});
+
+test("a resource read names access and lookup failures and keeps the body on success", async () => {
+  const cases = [
+    [{ status: 401, body: {} }, { ok: false, code: "unauthorized" }],
+    [{ status: 403, body: {} }, { ok: false, code: "forbidden" }],
+    [{ status: 404, body: { message: "Order not found" } }, { ok: false, code: "not-found" }],
+    [{ status: 500, body: {} }, { ok: false, code: "request-failed" }],
+    [{ status: 200, body: { id: "p-01" } }, { ok: true, product: { id: "p-01" } }],
+  ];
+  for (const [response, outcome] of cases) {
+    assert.deepEqual(await readResourceOutcome(createResponse(response), "product"), outcome);
   }
 });

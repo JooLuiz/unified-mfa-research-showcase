@@ -2,14 +2,15 @@
  * Verifies the ecommerce account page, sign-out, and the shopper's order list.
  * Role: Locks account text, order rows, and the order a row opens.
  * Not in this file: Live order status delivery.
- * Key dependencies: node:test; src/pages/accountPage.js; test/support/createPageDocument.js.
+ * Key dependencies: node:test; src/pages/accountPage.js; test/support/createPageDocument.js;
+ *   test/support/createRecordingTransport.js.
  * See also: src/pages/accountPage.js.
  */
 
 import assert from "node:assert/strict";
+import { afterEach } from "node:test";
 import "../../../../test/support/installBrowserGlobals.js";
 import {
-  installFetch,
   installPageDocument,
   queueTest,
   resetLocation,
@@ -22,6 +23,27 @@ import {
 } from "@shared/order-status-events";
 
 const { createPageRoot } = await installPageDocument();
+const { installShellTransport, shellTransport: originalShellTransport } = await loadAppModule(
+  new URL("../events/eventBus.js", import.meta.url).href,
+);
+
+/**
+ * Answers the shell's server requests by "topic:event" for one test.
+ *
+ * @param {Record<string, object | ((payload: object) => object)>} requestRoutes - Outcome per request.
+ * @param {object} [otherReply] - Outcome for any other request.
+ * @returns {ReturnType<typeof createRecordingTransport>} The installed transport.
+ */
+function answerShellRequests(requestRoutes, otherReply = { ok: true }) {
+  const transport = createRecordingTransport({ requestRoutes, requestReply: otherReply });
+  installShellTransport(transport);
+  return transport;
+}
+
+afterEach(() => {
+  installShellTransport(originalShellTransport);
+});
+
 const { renderAccountPage } = await loadAppModule(new URL("./accountPage.js", import.meta.url).href);
 
 /**
@@ -64,14 +86,9 @@ queueTest("sends a guest to login", async () => {
 });
 
 queueTest("returns to the catalog and keeps the page when sign-out fails", async () => {
-  installFetch((url) => {
-    if (url.includes("sign-out-everywhere")) {
-      return { throwError: new Error("sign out failed") };
-    }
-    if (url.endsWith("/orders") || url.includes("/orders?")) {
-      return { body: { items: [] } };
-    }
-    return { body: { items: [] } };
+  answerShellRequests({
+    "session:sign-out-everywhere": { ok: false, code: "network-error" },
+    "orders:list": { ok: true, orders: { items: [] } },
   });
   resetLocation("/account");
   const pageRoot = createPageRoot();
@@ -88,49 +105,43 @@ queueTest("returns to the catalog and keeps the page when sign-out fails", async
 });
 
 queueTest("explains when orders cannot be loaded", async () => {
-  installFetch((url) => {
-    if (url.includes("/orders")) {
-      return { throwError: new Error("orders down") };
-    }
-    return { body: {} };
-  });
+  answerShellRequests({ "orders:list": { ok: false, code: "network-error" } });
   const pageRoot = createPageRoot();
   await renderAccountPage(createShopper(), pageRoot, []);
   assert.match(pageRoot.textContent, /Unable to load orders/);
 });
 
 queueTest("lists orders and opens the one the shopper chooses", async () => {
-  installFetch((url) => {
-    if (url.includes("/orders")) {
-      return {
-        body: {
-          items: [
-            {
-              id: "ord-old",
-              placedAt: "2026-01-01T00:00:00.000Z",
-              items: [{ productId: "mug" }],
-              totalAmount: 10,
-              status: "shipped",
-            },
-            {
-              id: "ord-new",
-              placedAt: "2026-02-01T00:00:00.000Z",
-              items: [{ productId: "mug" }, { productId: "cup" }],
-              totalAmount: 14,
-              status: "placed",
-            },
-            {
-              id: " ",
-              placedAt: "",
-              items: null,
-              totalAmount: 0,
-              status: "",
-            },
-          ],
-        },
-      };
-    }
-    return { body: {} };
+  answerShellRequests({
+    "orders:list": {
+      ok: true,
+      orders: {
+        items: [
+          {
+            id: "ord-old",
+            placedAt: "2026-01-01T00:00:00.000Z",
+            items: [{ productId: "mug" }],
+            totalAmount: 10,
+            status: "shipped",
+          },
+          {
+            id: "ord-new",
+            placedAt: "2026-02-01T00:00:00.000Z",
+            items: [{ productId: "mug" }, { productId: "cup" }],
+            totalAmount: 14,
+            status: "placed",
+          },
+          {
+            id: " ",
+            placedAt: "",
+            items: null,
+            totalAmount: 0,
+            status: "",
+          },
+        ],
+      },
+    },
+    "exports:csv": { ok: false },
   });
   resetLocation("/account");
   const pageRoot = createPageRoot();
@@ -148,10 +159,9 @@ queueTest("lists orders and opens the one the shopper chooses", async () => {
   pageRoot.querySelector("[data-order-id='ord-new']").click();
   assert.equal(window.location.pathname, "/order-details/ord-new");
 
-  installFetch(() => ({ ok: false, body: {} }));
   pageRoot.querySelector("#exportOrdersButton").click();
   await new Promise((resolve) => setTimeout(resolve, 0));
-  installFetch(() => ({ ok: true, body: {} }));
+  answerShellRequests({ "exports:csv": { ok: true } });
   pageRoot.querySelector("#exportOrdersButton").click();
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.match(pageRoot.textContent, /ord-new/);
@@ -160,7 +170,7 @@ queueTest("lists orders and opens the one the shopper chooses", async () => {
 });
 
 queueTest("an orders reply without items shows the empty state", async () => {
-  installFetch((url) => (url.includes("/orders") ? { body: {} } : { body: {} }));
+  answerShellRequests({ "orders:list": { ok: true, orders: {} } });
   const pageRoot = createPageRoot();
   await renderAccountPage(createShopper(), pageRoot, []);
   assert.match(pageRoot.textContent, /You have not placed any orders yet/);
@@ -169,18 +179,17 @@ queueTest("an orders reply without items shows the empty state", async () => {
 queueTest("an order without an id stays on the page and live statuses update only listed orders", async () => {
   const transport = createRecordingTransport();
   startCustomerOrderStatusStream(transport);
-  installFetch((url) =>
-    url.includes("/orders")
-      ? {
-          body: {
-            items: [
-              { placedAt: "2026-01-01T00:00:00.000Z", items: [], totalAmount: 5, status: "placed" },
-              { id: "ord-live", placedAt: "2026-02-01T00:00:00.000Z", items: [], status: "placed" },
-            ],
-          },
-        }
-      : { body: {} },
-  );
+  answerShellRequests({
+    "orders:list": {
+      ok: true,
+      orders: {
+        items: [
+          { placedAt: "2026-01-01T00:00:00.000Z", items: [], totalAmount: 5, status: "placed" },
+          { id: "ord-live", placedAt: "2026-02-01T00:00:00.000Z", items: [], status: "placed" },
+        ],
+      },
+    },
+  });
   resetLocation("/account");
   const pageRoot = createPageRoot();
   const cleanups = [];
