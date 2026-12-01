@@ -14,12 +14,12 @@ import {
 } from "../utils/authActions";
 import { publishLogoutRequested, shellTransport } from "../events/eventBus";
 import { requestSignOutEverywhere } from "@shared/session-events";
-import { MOCK_API_BASE_URL } from "../utils/constants";
-import requestJson from "../utils/requestJson";
+import requireOutcome from "../utils/requireOutcome";
 import { requestCsvExport } from "../exports/requestCsvExport";
 import { publishNotification } from "../notifications/notificationAdapter";
 import {
   formatOrderStatus,
+  requestOrders,
   subscribeToOrderStatusChanged,
 } from "@shared/order-status-events";
 
@@ -123,11 +123,7 @@ async function renderMyOrdersList(appState, ordersContainer, activeCleanupFuncti
 
   let userOrders = [];
   try {
-    const ordersResponse = await requestJson(`${MOCK_API_BASE_URL}/orders`, {
-      headers: {
-        Authorization: `Bearer ${appState.authToken}`,
-      },
-    });
+    const ordersResponse = await requireOutcome(requestOrders(shellTransport), "orders");
     userOrders = Array.isArray(ordersResponse?.items) ? ordersResponse.items : [];
   } catch (error) {
     console.warn("renderMyOrdersList - error");

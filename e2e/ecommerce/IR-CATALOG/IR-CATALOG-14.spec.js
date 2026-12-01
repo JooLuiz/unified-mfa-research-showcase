@@ -1,11 +1,17 @@
 const { test, expect } = require("../../fixtures");
 const { restoreMockData } = require("../../support/reset-mock-data");
+const { updateMockData } = require("../../support/edit-mock-data");
 
 // IR-CATALOG-14 - Clicking a product card opens its details, and a card whose product fails to load says so.
 
 const PRODUCT_NAME = "Mechanical Wireless Keyboard";
 
 test.beforeEach(() => {
+  restoreMockData();
+});
+
+// This spec edits stored data, so later specs that do not reset it start from the seed.
+test.afterEach(() => {
   restoreMockData();
 });
 
@@ -25,8 +31,12 @@ test("clicking a product card image opens that product's details", async ({
 test("a showcase card whose product fails to load shows it is unavailable", async ({
   page,
 }) => {
-  await page.route("**/api/products/p-01", (route) => route.abort());
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto("/products", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("article.card-shell").first()).toBeVisible();
+  await updateMockData("products.json", (products) =>
+    products.filter((product) => product.id !== "p-01"),
+  );
+  await page.locator("button:has(.header-logo-title)").click();
 
   const showcase = page.locator("angular-product-showcase");
   await expect(

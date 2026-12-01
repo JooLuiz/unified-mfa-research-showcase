@@ -27,13 +27,7 @@ test("reopening the account page shows the profile fetched from the server", asy
     data: { fullName: "Bruno Navarro" },
   });
   expect(profileUpdate.ok()).toBeTruthy();
-  const profileRequest = page.waitForResponse(
-    (response) =>
-      response.url().includes("/users/me") &&
-      response.request().method() === "GET",
-  );
   await page.reload({ waitUntil: "domcontentloaded" });
-  expect((await profileRequest).ok()).toBeTruthy();
   await expect(page.getByLabel("Full name")).toHaveValue("Bruno Navarro");
   await expect(
     page.getByRole("button", { name: "Bruno Navarro" }),

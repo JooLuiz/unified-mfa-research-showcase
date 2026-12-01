@@ -1,17 +1,20 @@
 /**
  * Serves authentication routes for the mock data service.
- * Role: Handles POST /auth/login, mounted at /api.
- * Not in this file: Token parsing helpers (src/domain/auth.js) or user profile routes.
- * Key dependencies: users.json via the JSON store.
+ * Role: Handles POST /auth/login and POST /auth/connection-ticket, mounted at /api, and maps
+ *   each use case outcome onto an HTTP status.
+ * Not in this file: Credential matching (src/domain/users.js), token helpers (src/domain/auth.js),
+ *   or ticket issuing (src/domain/connectionTickets.js).
+ * Key dependencies: src/domain/users.js; src/domain/auth.js; src/domain/connectionTickets.js.
  * See also: src/server.js.
  */
 
 const express = require("express");
-const { buildPublicUser, buildAuthToken, extractTokenIssuedAt, resolveAuthenticatedUserId } = require("../domain/auth");
+const { extractTokenIssuedAt, resolveAuthenticatedUserId } = require("../domain/auth");
 const {
   buildConnectionRolesFromUserRole,
   issueConnectionTicket,
 } = require("../domain/connectionTickets");
+const { authenticateUser } = require("../domain/users");
 
 /**
  * Creates the authentication router.
@@ -56,23 +59,12 @@ function createAuthRouter(jsonStore) {
   router.post("/auth/login", async (request, response) => {
     try {
       const { username, password } = request.body || {};
-      const usersData = await jsonStore.readJsonFile("users.json");
-      const matchingUser = usersData.find((userRecord) => {
-        const usernameMatches =
-          userRecord.username === username || userRecord.email === username;
-        const passwordMatches = userRecord.password === password;
-        return usernameMatches && passwordMatches;
-      });
-
-      if (!matchingUser) {
+      const outcome = await authenticateUser({ jsonStore, username, password });
+      if (!outcome.ok) {
         response.status(401).json({ message: "Invalid credentials" });
         return;
       }
-
-      response.json({
-        token: buildAuthToken(matchingUser),
-        user: buildPublicUser(matchingUser),
-      });
+      response.json(outcome.result);
     } catch (error) {
       response.status(500).json({
         message: "Unable to authenticate",

@@ -16,6 +16,7 @@ import {
   AUTH_TOKEN_STORAGE_KEY,
   AUTH_USER_STORAGE_KEY,
 } from "../utils/constants";
+import { shellTransport } from "../events/eventBus";
 
 /**
  * Renders the login page, redirecting away when already authenticated.
@@ -44,6 +45,7 @@ async function renderLoginPage(
   activeCleanupFunctions.push(
     modules.mountLoginForm(loginMount, {
       apiBaseUrl: MOCK_API_BASE_URL,
+      transport: shellTransport,
       redirectAfterLogin: consumePostLoginRedirect(),
       authTokenStorageKey: AUTH_TOKEN_STORAGE_KEY,
       authUserStorageKey: AUTH_USER_STORAGE_KEY,

@@ -2,24 +2,46 @@
  * Verifies checkout asks a guest to sign in and shows the cart when the shopper is signed in.
  * Role: Locks the empty checkout, the checkout sections, and the order-placed confirmation.
  * Not in this file: Stock reservation delivery.
- * Key dependencies: node:test; src/pages/checkoutPage.js; test/support/createPageDocument.js.
+ * Key dependencies: node:test; src/pages/checkoutPage.js; test/support/createPageDocument.js;
+ *   test/support/createRecordingTransport.js.
  * See also: src/pages/checkoutPage.js.
  */
 
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { afterEach } from "node:test";
 import "../../../../test/support/installBrowserGlobals.js";
 import {
   createRemoteRecorder,
-  installFetch,
   installPageDocument,
   invokeHandler,
   latestRemoteCall,
   resetLocation,
 } from "../../../../test/support/createPageDocument.js";
 import { loadAppModule } from "../../../../test/support/loadAppModule.js";
+import { createRecordingTransport } from "../../../../test/support/createRecordingTransport.js";
 
 const { createPageRoot } = await installPageDocument();
+const { installShellTransport, shellTransport: originalShellTransport } = await loadAppModule(
+  new URL("../events/eventBus.js", import.meta.url).href,
+);
+
+/**
+ * Answers the shell's server requests by "topic:event" for one test.
+ *
+ * @param {Record<string, object | ((payload: object) => object)>} requestRoutes - Outcome per request.
+ * @param {object} [otherReply] - Outcome for any other request.
+ * @returns {ReturnType<typeof createRecordingTransport>} The installed transport.
+ */
+function answerShellRequests(requestRoutes, otherReply = { ok: true }) {
+  const transport = createRecordingTransport({ requestRoutes, requestReply: otherReply });
+  installShellTransport(transport);
+  return transport;
+}
+
+afterEach(() => {
+  installShellTransport(originalShellTransport);
+});
+
 const { renderCheckoutPage, renderOrderPlacedPage } = await loadAppModule(
   new URL("./checkoutPage.js", import.meta.url).href,
 );
@@ -65,7 +87,7 @@ test("asks an empty cart to go shopping", async () => {
 });
 
 test("shows checkout sections and keeps the summary in step with the cart", async () => {
-  installFetch(() => ({ ok: false, body: { code: "unavailable" } }));
+  answerShellRequests({}, { ok: false, code: "unavailable" });
   resetLocation("/cart");
   const pageRoot = createPageRoot();
   const remotes = createRemoteRecorder();

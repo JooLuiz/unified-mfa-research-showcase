@@ -1,5 +1,9 @@
 import { publishAuthSessionChanged, publishPostLoginRedirectChanged, shellTransport } from "../events/eventBus";
-import { startSessionLiveEvents, stopSessionLiveEvents } from "@shared/session-events";
+import {
+  requestCurrentUser,
+  startSessionLiveEvents,
+  stopSessionLiveEvents,
+} from "@shared/session-events";
 import {
   readStoredAuthRecord,
   storePostLoginRedirect,
@@ -83,26 +87,19 @@ async function refreshCurrentUserFromApi(appState) {
   if (!appState.authToken) {
     return;
   }
-  try {
-    const response = await fetch(`${MOCK_API_BASE_URL}/users/me`, {
-      headers: {
-        Authorization: `Bearer ${appState.authToken}`,
-      },
-    });
-
-    if (!response.ok) {
-      clearAuthSession(appState);
-      return;
-    }
-
-    const refreshedUser = await response.json();
-    appState.currentUser = refreshedUser;
+  const outcome = await requestCurrentUser(shellTransport);
+  if (outcome.ok) {
+    appState.currentUser = outcome.user;
     persistAuth(appState);
     publishAuthSessionChanged();
-  } catch (error) {
-    console.warn("refreshCurrentUserFromApi - error");
-    console.warn(error);
+    return;
   }
+  if (outcome.code === "network-error") {
+    console.warn("refreshCurrentUserFromApi - error");
+    console.warn(outcome);
+    return;
+  }
+  clearAuthSession(appState);
 }
 
 /**

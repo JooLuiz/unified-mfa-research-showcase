@@ -4,7 +4,9 @@ Shared helpers for the branch-stable unit suite. This folder sits outside `apps/
 
 ## createRecordingTransport.js
 
-In-memory `{ publish, subscribe }` used by shared package contract tests. It records each published message and delivers it to subscribers for that topic and event. It does not talk to window events, `postMessage`, HTTP, or Event Mesh.
+In-memory `{ publish, subscribe, request }` used by shared package contract tests. It records each published message and request, and delivers each message to subscribers for that topic and event. It does not talk to window events, `postMessage`, HTTP, or Event Mesh.
+
+`request` answers from `requestRoutes` by `"topic:event"` first (a value, or a function of the payload), then from the `requestReplies` queue, then from `requestReply`. Shell page tests install one with the shell's `installShellTransport` to answer server reads, so the same test passes whatever channel the real transport uses.
 
 `package.json` in this folder sets `"type": "module"` so the helper stays ESM while the repo root stays CommonJS.
 

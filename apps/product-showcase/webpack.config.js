@@ -61,6 +61,7 @@ module.exports = applyE2eCoverage({
           singleton: true,
           requiredVersion: false,
         },
+        "@shared/server-events": { singleton: true },
       },
     }),
     new AngularWebpackPlugin({

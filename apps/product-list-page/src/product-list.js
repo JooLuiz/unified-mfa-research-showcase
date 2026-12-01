@@ -15,7 +15,7 @@ import { ProductListView } from "./ProductListView";
  * Mounts the product list page into a host container.
  *
  * @param {HTMLElement} containerElement - Host-owned mount element.
- * @param {object} props - ProductListView props (products, categories, apiBaseUrl, filters).
+ * @param {object} props - ProductListView props (products, categories, apiBaseUrl, transport, filters).
  * @returns {() => void} Cleanup that unmounts the React root.
  */
 export function mountProductList(containerElement, props) {
@@ -25,6 +25,7 @@ export function mountProductList(containerElement, props) {
       products={props.products}
       categories={props.categories}
       apiBaseUrl={props.apiBaseUrl}
+      transport={props.transport}
       initialFilters={props.initialFilters}
       initialSort={props.initialSort}
     />,

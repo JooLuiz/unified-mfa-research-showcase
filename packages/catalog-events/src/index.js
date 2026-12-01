@@ -19,3 +19,12 @@ export {
   isValidPromotionAppliedRequest,
 } from "./catalogEventsContracts.js";
 export { createCatalogEvents } from "./createCatalogEvents.js";
+export {
+  requestBanner,
+  requestBanners,
+  requestCategories,
+  requestProduct,
+  requestProducts,
+  requestShowcase,
+  requestShowcases,
+} from "./catalogReads.js";

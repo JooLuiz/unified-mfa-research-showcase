@@ -6,14 +6,15 @@
  *   either live event.
  * Not in this file: Auth guard (main.js), post mutations, or table markup
  *   (src/pages/postsTableView.js).
- * Key dependencies: src/utils/requestJson.js; src/notifications/notificationAdapter.js;
+ * Key dependencies: src/commands/adminReads.js; src/utils/requireOutcome.js; src/notifications/notificationAdapter.js;
  *   src/events/adminLiveEvents.js; src/pages/postsTableView.js.
  * See also: src/utils/renderActions.js (public barrel).
  */
 
-import requestJson from "../utils/requestJson";
+import requireOutcome from "../utils/requireOutcome";
+import { requestAdminPosts } from "../commands/adminReads";
+import { shellTransport } from "../events/eventBus";
 import { navigate } from "../utils/navigate";
-import { MOCK_API_BASE_URL } from "../utils/constants";
 import { publishNotification } from "../notifications/notificationAdapter";
 import { subscribeToAdminLiveEvents } from "../events/adminLiveEvents";
 import {
@@ -77,9 +78,7 @@ async function renderPostsPage(appState, pageMount, activeCleanupFunctions) {
   const tableMount = pageMount.querySelector("#postsTableMount");
 
   try {
-    const postsPayload = await requestJson(`${MOCK_API_BASE_URL}/admin/posts`, {
-      headers: { Authorization: `Bearer ${appState.authToken}` },
-    });
+    const postsPayload = await requireOutcome(requestAdminPosts(shellTransport), "posts");
     renderPostsTable(tableMount, postsPayload.items);
   } catch (error) {
     tableMount.innerHTML = `<p class="admin-error">Unable to load posts.</p>`;

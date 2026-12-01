@@ -1,11 +1,14 @@
 /**
- * Product fetching for the product details page.
- * Role: Owns the product HTTP request, URL product-id parsing, and abort/dedup bookkeeping.
- * Not in this file: Component state or rendering (src/product-details.component.ts).
- * Key dependencies: Mock data service GET /products/:productId.
+ * Product loading for the product details page.
+ * Role: Owns the product read, URL product-id parsing, and stale/dedup bookkeeping.
+ * Not in this file: Component state or rendering (src/product-details.component.ts), or which
+ *   channel carries the read (@shared/server-events).
+ * Key dependencies: @shared/catalog-events requestProduct; @shared/server-events createServerEvents.
  * See also: src/product-details.component.ts.
  */
 
+import { requestProduct } from "@shared/catalog-events";
+import { createServerEvents } from "@shared/server-events";
 import type { Product } from "./product-details.types";
 
 /**
@@ -21,30 +24,26 @@ export function readProductIdFromQueryParams(): string | null {
 }
 
 /**
- * Fetches a product by id.
+ * Reads a product by id.
  *
  * @param apiBaseUrl - Mock API base URL.
  * @param productId - Product identifier.
- * @param signal - Abort signal for the request.
- * @returns The fetched product.
- * @throws {Error} When the response is not ok.
+ * @returns The product.
+ * @throws {Error} When the read is rejected. error.code holds the outcome code.
  */
-export async function fetchProductById(
-  apiBaseUrl: string,
-  productId: string,
-  signal: AbortSignal,
-): Promise<Product> {
-  const response = await fetch(`${apiBaseUrl}/products/${productId}`, { signal });
-  if (!response.ok) {
-    throw new Error(
-      `fetchProductById - request failed: ${response.status} ${response.statusText}`,
-    );
+export async function loadProductById(apiBaseUrl: string, productId: string): Promise<Product> {
+  const transport = createServerEvents({ getApiBaseUrl: () => apiBaseUrl });
+  const outcome = await requestProduct<Product>(transport, productId);
+  if (!outcome.ok) {
+    throw Object.assign(new Error(`loadProductById - request failed: ${outcome.code}`), {
+      code: outcome.code,
+    });
   }
-  return response.json();
+  return outcome.product;
 }
 
 /**
- * Tracks the in-flight product request so the component can dedup and abort loads.
+ * Tracks the in-flight product request so the component can dedup loads and ignore stale replies.
  */
 export class ProductRequestTracker {
   private activeAbortController?: AbortController;

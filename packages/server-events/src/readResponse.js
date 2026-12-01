@@ -75,11 +75,33 @@ async function readJsonOutcome(response, key) {
   return { ok: true, [key]: resource };
 }
 
+const RESOURCE_FAILURE_CODE_BY_STATUS = {
+  401: "unauthorized",
+  403: "forbidden",
+  404: "not-found",
+};
+
+/**
+ * Reads a JSON resource and stores it under one key. Access and lookup failures get a fixed code.
+ *
+ * @param {Response} response - Read response whose body is the resource.
+ * @param {string} key - Outcome property that receives the parsed body.
+ * @returns {Promise<{ ok: true, [key: string]: unknown } | { ok: false, code: string }>}
+ */
+async function readResourceOutcome(response, key) {
+  const statusCode = RESOURCE_FAILURE_CODE_BY_STATUS[response.status];
+  if (statusCode) {
+    return { ok: false, code: statusCode };
+  }
+  return readJsonOutcome(response, key);
+}
+
 export {
   readAcceptedOutcome,
   readItemListOutcome,
   readJsonOutcome,
   readLikeOutcome,
   readOrderStatusOutcome,
+  readResourceOutcome,
   readStockOutcome,
 };

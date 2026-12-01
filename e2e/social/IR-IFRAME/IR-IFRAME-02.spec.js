@@ -1,5 +1,6 @@
 const { test, expect } = require("../../fixtures");
 const { restoreMockData } = require("../../support/reset-mock-data");
+const { readMockData } = require("../../support/read-mock-data");
 
 // IR-IFRAME-02 - The new-post iframe delivers the post to the social shell.
 
@@ -31,18 +32,10 @@ test("the new post iframe delivers the post to the social shell", async ({
   await page.goto("/posts", { waitUntil: "domcontentloaded" });
   const postFrame = page.frameLocator('iframe[title="Create new post"]');
   await postFrame.getByLabel("What do you want to share?").fill(POST_CONTENT);
-  const postRequest = page.waitForRequest(
-    (request) =>
-      request.method() === "POST" && request.url().endsWith("/api/posts"),
-  );
   await postFrame.getByRole("button", { name: "Send" }).click();
-  const sentRequest = await postRequest;
-  expect(sentRequest.frame()).toBe(page.mainFrame());
-  expect(sentRequest.postDataJSON()).toEqual({
-    content: POST_CONTENT,
-    imageUrl: "",
-    authorId: carla.user.id,
-  });
+  await expect
+    .poll(async () => (await readMockData("posts.json"))[0])
+    .toMatchObject({ content: POST_CONTENT, imageUrl: null, authorId: carla.user.id });
   const toast = page
     .locator(".notification-toast")
     .filter({ hasText: "Post published" });

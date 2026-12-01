@@ -2,7 +2,8 @@
  * Verifies the order details page text for loading, missing, failed, and loaded orders.
  * Role: Locks the copy a shopper or admin sees for each load outcome and for a loaded order's sections.
  * Not in this file: Status actions per actor (see order-details-renderers.test.js) or composable state.
- * Key dependencies: node:test; vue; src/OrderDetailsView.js; test/support/mountVueComponent.js.
+ * Key dependencies: node:test; vue; src/OrderDetailsView.js; test/support/mountVueComponent.js;
+ *   test/support/createRecordingTransport.js.
  * See also: src/OrderDetailsView.js; src/useOrderDetails.test.js.
  */
 
@@ -12,50 +13,46 @@ import "../../../test/support/installBrowserGlobals.js";
 import { findElement } from "../../../test/support/installDomDocument.js";
 import { loadAppModule } from "../../../test/support/loadAppModule.js";
 import { mountVueComponent } from "../../../test/support/mountVueComponent.js";
+import { createRecordingTransport } from "../../../test/support/createRecordingTransport.js";
 
 const { nextTick } = await import("vue");
 const { OrderDetailsComponent } = await loadAppModule(new URL("./OrderDetailsView.js", import.meta.url).href);
 
-const API_BASE_URL = "http://localhost:4000";
-
-/** Lets pending fetch promises settle and Vue flush. */
+/** Lets pending request promises settle and Vue flush. */
 async function flushRequests() {
   await new Promise((resolve) => setTimeout(resolve, 0));
   await nextTick();
 }
 
 /**
- * Mounts the page for an order path with a stand-in fetch, then restores fetch and path.
+ * Mounts the page for an order path with a host transport, then restores the path.
  *
- * @param {(url: string) => Promise<object>} fetchStub - Stand-in fetch.
+ * @param {{ request: Function }} transport - Host transport stand-in.
  * @param {(root: object) => Promise<void>} run - Assertions against the mounted page.
  * @param {string} [pathname] - Page path.
  * @returns {Promise<void>}
  */
-async function withOrderPage(fetchStub, run, pathname = "/order-details/order-01") {
-  const originalFetch = globalThis.fetch;
+async function withOrderPage(transport, run, pathname = "/order-details/order-01") {
   const originalWarn = console.warn;
-  globalThis.fetch = fetchStub;
   console.warn = () => {};
   window.location.pathname = pathname;
-  const mounted = await mountVueComponent(OrderDetailsComponent, { apiBaseUrl: API_BASE_URL });
+  const mounted = await mountVueComponent(OrderDetailsComponent, { transport });
   try {
     await run(mounted.root);
   } finally {
     mounted.unmount();
-    globalThis.fetch = originalFetch;
     console.warn = originalWarn;
     window.location.pathname = "/";
   }
 }
 
-for (const [status, copy] of [
-  [403, "This order belongs to another account."],
-  [404, "Order not found."],
-  [500, "Unable to load order details."],
+for (const [code, copy] of [
+  ["forbidden", "This order belongs to another account."],
+  ["not-found", "Order not found."],
+  ["request-failed", "Unable to load order details."],
 ]) {
-  test(`a ${status} reply shows "${copy}"`, async () => {
-    await withOrderPage(async () => ({ ok: false, status, statusText: "Error", json: async () => ({}) }), async (root) => {
+  test(`a ${code} reply shows "${copy}"`, async () => {
+    await withOrderPage(createRecordingTransport({ requestReply: { ok: false, code } }), async (root) => {
       await flushRequests();
       assert.equal(root.textContent, copy);
     });
@@ -63,17 +60,17 @@ for (const [status, copy] of [
 }
 
 test("a pending load shows Loading order, and a path without an id says so", async () => {
-  await withOrderPage(() => new Promise(() => {}), async (root) => {
+  await withOrderPage({ request: () => new Promise(() => {}) }, async (root) => {
     await flushRequests();
     assert.equal(root.textContent, "Loading order...");
   });
-  await withOrderPage(async () => ({}), async (root) => {
+  await withOrderPage(createRecordingTransport(), async (root) => {
     await flushRequests();
     assert.equal(root.textContent, "No order id was provided.");
   }, "/orders");
 });
 
-test("no API base URL and no order shows Order not found", async () => {
+test("no transport and no order shows Order not found", async () => {
   const mounted = await mountVueComponent(OrderDetailsComponent, {});
   try {
     assert.equal(mounted.root.textContent, "Order not found.");

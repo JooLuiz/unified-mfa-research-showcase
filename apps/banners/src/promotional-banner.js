@@ -2,29 +2,29 @@
  * Promotional banner remote for catalog promotion intents.
  * Role: Renders a banner and publishes catalog.promotion-applied to the host shell when applied.
  * Not in this file: The in-page transport (@shared/server-events) or PLP filter ownership.
- * Key dependencies: @shared/server-events createPageEvents; @shared/catalog-events.
+ * Key dependencies: @shared/server-events createPageEvents and createServerEvents; @shared/catalog-events
+ *   (promotion intent and the banner read). A host may pass its own transport prop for the read.
  * See also: @shared/catalog-events createCatalogEvents.
  */
 
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { createPageEvents } from "@shared/server-events";
-import { createCatalogEvents } from "@shared/catalog-events";
+import { createPageEvents, createServerEvents } from "@shared/server-events";
+import { createCatalogEvents, requestBanner } from "@shared/catalog-events";
 import "./styles.css";
 
 const { publishPromotionApplied } = createCatalogEvents(createPageEvents());
 
-async function fetchBannerById(apiBaseUrl, bannerId, signal) {
-  const response = await fetch(`${apiBaseUrl}/banners/${bannerId}`, { signal });
-  if (!response.ok) {
-    throw new Error(
-      `fetchBannerById - request failed: ${response.status} ${response.statusText}`,
-    );
-  }
-  return response.json();
+/**
+ * @param {{ request: Function } | undefined} transport - Host transport, if the host passed one.
+ * @param {string} apiBaseUrl - Mock API base URL for the banner's own transport.
+ * @returns {{ request: Function }} Transport for the banner read.
+ */
+function resolveReadTransport(transport, apiBaseUrl) {
+  return transport || createServerEvents({ getApiBaseUrl: () => apiBaseUrl });
 }
 
-function PromotionalBannerView({ banner, bannerId, apiBaseUrl }) {
+function PromotionalBannerView({ banner, bannerId, apiBaseUrl, transport }) {
   const [bannerData, setBannerData] = useState(banner || null);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(null);
@@ -37,37 +37,34 @@ function PromotionalBannerView({ banner, bannerId, apiBaseUrl }) {
       return undefined;
     }
 
-    if (!bannerId || !apiBaseUrl) {
+    if (!bannerId || (!apiBaseUrl && !transport)) {
       setBannerData(null);
       return undefined;
     }
 
-    const abortController = new AbortController();
+    let isActive = true;
     setIsLoading(true);
     setLoadError(null);
 
-    fetchBannerById(apiBaseUrl, bannerId, abortController.signal)
-      .then((fetchedBanner) => {
-        if (!abortController.signal.aborted) {
-          setBannerData(fetchedBanner);
-          setIsLoading(false);
-        }
-      })
-      .catch((error) => {
-        if (error.name === "AbortError") {
-          return;
-        }
+    requestBanner(resolveReadTransport(transport, apiBaseUrl), bannerId).then((outcome) => {
+      if (!isActive) {
+        return;
+      }
+      if (outcome.ok) {
+        setBannerData(outcome.banner);
+      } else {
         console.warn("PromotionalBannerView - error");
-        console.warn(error);
-        setLoadError(error);
+        console.warn(outcome);
+        setLoadError(outcome);
         setBannerData(null);
-        setIsLoading(false);
-      });
+      }
+      setIsLoading(false);
+    });
 
     return () => {
-      abortController.abort();
+      isActive = false;
     };
-  }, [banner, bannerId, apiBaseUrl]);
+  }, [banner, bannerId, apiBaseUrl, transport]);
 
   if (isLoading && !bannerData) {
     return <section className="banner-card">Loading banner...</section>;
@@ -105,6 +102,7 @@ export function mountPromotionalBanner(containerElement, props) {
       banner={props.banner}
       bannerId={props.bannerId}
       apiBaseUrl={props.apiBaseUrl}
+      transport={props.transport}
     />,
   );
 

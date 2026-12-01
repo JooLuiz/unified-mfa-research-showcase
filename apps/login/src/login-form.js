@@ -1,8 +1,8 @@
 /**
  * Login form remote for shell-owned auth session handoff.
- * Role: POSTs credentials, writes host-injected auth storage keys, then publishes auth.session-changed and navigation.path-requested. A required-role mismatch raises a local access-denied toast and leaves storage unchanged.
- * Not in this file: Mesh configuration (host owns configureMesh) or welcome toasts (shell onAuthSessionChanged).
- * Key dependencies: event-mesh/mesh singleton; @shared/shell-events; @shared/notifications.
+ * Role: Sends the login read, writes host-injected auth storage keys, then publishes auth.session-changed and navigation.path-requested. A required-role mismatch raises a local access-denied toast and leaves storage unchanged.
+ * Not in this file: Mesh configuration (host owns configureMesh), welcome toasts (shell onAuthSessionChanged), or which channel carries the login (@shared/server-events).
+ * Key dependencies: event-mesh/mesh singleton; @shared/shell-events; @shared/notifications; @shared/session-events requestLogin; @shared/server-events createServerEvents.
  * See also: MESH_IMPLEMENTATIONS/remote-intents.md.
  */
 
@@ -11,9 +11,24 @@ import { createRoot } from "react-dom/client";
 import mesh from "event-mesh/mesh";
 import { createShellEvents } from "@shared/shell-events";
 import { createNotificationAdapter } from "@shared/notifications";
+import { requestLogin } from "@shared/session-events";
+import { createServerEvents } from "@shared/server-events";
 import "./styles.css";
 
 const { publishAuthSessionChanged, publishPathRequested } = createShellEvents(mesh);
+
+const LOGIN_FAILURE_MESSAGES = {
+  "invalid-credentials": "Invalid credentials",
+};
+
+/**
+ * @param {{ request: Function } | undefined} transport - Host transport, if the host passed one.
+ * @param {string} apiBaseUrl - Mock API base URL for the form's own transport.
+ * @returns {{ request: Function }} Transport for the login.
+ */
+function resolveLoginTransport(transport, apiBaseUrl) {
+  return transport || createServerEvents({ getApiBaseUrl: () => apiBaseUrl });
+}
 
 /**
  * Raises a page-local toast. The adapter is built per call because it reads publish and subscribe
@@ -29,6 +44,7 @@ function notify(notification) {
 
 function LoginFormView({
   apiBaseUrl,
+  transport,
   redirectAfterLogin,
   authTokenStorageKey,
   authUserStorageKey,
@@ -65,23 +81,19 @@ function LoginFormView({
     setErrorMessage("");
 
     try {
-      const loginResponse = await fetch(`${apiBaseUrl}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: trimmedUsername,
-          password: trimmedPassword,
-        }),
+      const outcome = await requestLogin(resolveLoginTransport(transport, apiBaseUrl), {
+        username: trimmedUsername,
+        password: trimmedPassword,
       });
 
-      if (!loginResponse.ok) {
-        const errorPayload = await loginResponse.json().catch(() => ({}));
-        setErrorMessage(errorPayload.message || "Invalid credentials.");
+      if (!outcome.ok) {
+        setErrorMessage(
+          LOGIN_FAILURE_MESSAGES[outcome.code] || `Unable to log in: ${outcome.code}`,
+        );
         return;
       }
 
-      const loginPayload = await loginResponse.json();
-      const authenticatedUser = loginPayload.user;
+      const authenticatedUser = outcome.session.user;
       if (
         typeof requiredRole === "string" &&
         requiredRole.trim() !== "" &&
@@ -95,7 +107,7 @@ function LoginFormView({
         return;
       }
 
-      localStorage.setItem(authTokenStorageKey, loginPayload.token);
+      localStorage.setItem(authTokenStorageKey, outcome.session.token);
       localStorage.setItem(authUserStorageKey, JSON.stringify(authenticatedUser));
       publishAuthSessionChanged();
 
@@ -170,6 +182,7 @@ export function mountLoginForm(containerElement, props) {
   root.render(
     <LoginFormView
       apiBaseUrl={props.apiBaseUrl}
+      transport={props.transport}
       redirectAfterLogin={props.redirectAfterLogin}
       authTokenStorageKey={props.authTokenStorageKey}
       authUserStorageKey={props.authUserStorageKey}

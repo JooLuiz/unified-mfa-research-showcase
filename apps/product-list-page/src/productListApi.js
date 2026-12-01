@@ -1,53 +1,47 @@
 /**
- * HTTP access for the product list page.
- * Role: Owns category and product fetch requests, including abort support.
- * Not in this file: Query-string shape (src/productListFilters.js) or request state (src/hooks/useProductListData.js).
- * Key dependencies: Mock data service GET /categories and GET /products.
+ * Catalog reads for the product list page.
+ * Role: Turns the active filters and sort into a products read, reads the categories, and builds the
+ *   page's own transport when the host passes none.
+ * Not in this file: Query-string shape (src/productListFilters.js), request state
+ *   (src/hooks/useProductListData.js), or which channel carries the read (@shared/server-events).
+ * Key dependencies: @shared/catalog-events; @shared/server-events createServerEvents.
  * See also: src/hooks/useProductListData.js.
  */
 
+import { requestCategories, requestProducts } from "@shared/catalog-events";
+import { createServerEvents } from "@shared/server-events";
 import { buildProductsQueryString } from "./productListFilters";
 
 /**
- * Fetches all product categories.
+ * Builds the page's own transport for a standalone mount.
  *
  * @param {string} apiBaseUrl - Mock API base URL.
- * @param {AbortSignal} signal - Abort signal for the request.
- * @returns {Promise<Array>} Category list.
- * @throws {Error} When the response is not ok.
+ * @returns {{ request: Function }} Transport for catalog reads.
  */
-async function fetchCategories(apiBaseUrl, signal) {
-  const response = await fetch(`${apiBaseUrl}/categories`, { signal });
-  if (!response.ok) {
-    throw new Error(
-      `fetchCategories - request failed: ${response.status} ${response.statusText}`,
-    );
-  }
-  return response.json();
+function createProductListTransport(apiBaseUrl) {
+  return createServerEvents({ getApiBaseUrl: () => apiBaseUrl });
 }
 
 /**
- * Fetches products matching the given filters and sort.
+ * Reads all product categories.
  *
- * @param {string} apiBaseUrl - Mock API base URL.
- * @param {object} filters - Normalized filters.
- * @param {string} sortBy - Active sort key, or "" for none.
- * @param {AbortSignal} signal - Abort signal for the request.
- * @returns {Promise<{ total: number, items: Array }>} Paged product payload.
- * @throws {Error} When the response is not ok.
+ * @param {{ request: Function }} transport - Catalog read transport.
+ * @returns {Promise<{ ok: true, categories: Array } | { ok: false, code: string }>}
  */
-async function fetchFilteredProducts(apiBaseUrl, filters, sortBy, signal) {
-  const queryString = buildProductsQueryString(filters, sortBy);
-  const requestUrl = queryString
-    ? `${apiBaseUrl}/products?${queryString}`
-    : `${apiBaseUrl}/products`;
-  const response = await fetch(requestUrl, { signal });
-  if (!response.ok) {
-    throw new Error(
-      `fetchFilteredProducts - request failed: ${response.status} ${response.statusText}`,
-    );
-  }
-  return response.json();
+function loadCategories(transport) {
+  return requestCategories(transport);
 }
 
-export { fetchCategories, fetchFilteredProducts };
+/**
+ * Reads products matching the given filters and sort.
+ *
+ * @param {{ request: Function }} transport - Catalog read transport.
+ * @param {object} filters - Normalized filters.
+ * @param {string} sortBy - Active sort key, or "" for none.
+ * @returns {Promise<{ ok: true, products: { total: number, items: Array } } | { ok: false, code: string }>}
+ */
+function loadFilteredProducts(transport, filters, sortBy) {
+  return requestProducts(transport, buildProductsQueryString(filters, sortBy));
+}
+
+export { createProductListTransport, loadCategories, loadFilteredProducts };

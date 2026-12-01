@@ -2,15 +2,16 @@
  * Verifies the social feed shows trending posts and featured products.
  * Role: Locks the trending list, the empty message, and the showcase the feed mounts.
  * Not in this file: Live like delivery.
- * Key dependencies: node:test; src/pages/feedPage.js; test/support/createPageDocument.js.
+ * Key dependencies: node:test; src/pages/feedPage.js; test/support/createPageDocument.js;
+ *   test/support/createRecordingTransport.js.
  * See also: src/pages/feedPage.js.
  */
 
 import assert from "node:assert/strict";
+import { afterEach } from "node:test";
 import "../../../../test/support/installBrowserGlobals.js";
 import {
   createRemoteRecorder,
-  installFetch,
   installPageDocument,
   invokeHandler,
   latestRemoteCall,
@@ -18,12 +19,34 @@ import {
   resetLocation,
 } from "../../../../test/support/createPageDocument.js";
 import { loadAppModule } from "../../../../test/support/loadAppModule.js";
+import { createRecordingTransport } from "../../../../test/support/createRecordingTransport.js";
 
 const { createPageRoot } = await installPageDocument();
+const { installShellTransport, shellTransport: originalShellTransport } = await loadAppModule(
+  new URL("../events/eventBus.js", import.meta.url).href,
+);
+
+/**
+ * Answers the shell's server requests by "topic:event" for one test.
+ *
+ * @param {Record<string, object | ((payload: object) => object)>} requestRoutes - Outcome per request.
+ * @param {object} [otherReply] - Outcome for any other request.
+ * @returns {ReturnType<typeof createRecordingTransport>} The installed transport.
+ */
+function answerShellRequests(requestRoutes, otherReply = { ok: true }) {
+  const transport = createRecordingTransport({ requestRoutes, requestReply: otherReply });
+  installShellTransport(transport);
+  return transport;
+}
+
+afterEach(() => {
+  installShellTransport(originalShellTransport);
+});
+
 const { renderFeedPage } = await loadAppModule(new URL("./feedPage.js", import.meta.url).href);
 
 queueTest("shows only posts that have reached the trending count", async () => {
-  installFetch(() => ({ ok: false, body: {} }));
+  answerShellRequests({}, { ok: false, code: "request-failed" });
   resetLocation("/feed");
   const pageRoot = createPageRoot();
   const remotes = createRemoteRecorder();

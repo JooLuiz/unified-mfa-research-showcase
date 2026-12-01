@@ -1,32 +1,24 @@
 /**
  * Order loading composable for the order details MFE.
- * Role: Owns order-id parsing from the URL, auth token lookup, and the abort-aware order request lifecycle.
- * Not in this file: Rendering (src/OrderDetailsView.js) or formatting (src/order-details-utils.js).
- * Key dependencies: Mock data service GET /orders/:orderId; the host authToken prop or the
- *   ecommerce-shell localStorage token; the host transport prop for status writes;
- *   @shared/order-status-events for status writes and the live stream.
+ * Role: Owns order-id parsing from the URL, the order read with stale-reply guarding, and the
+ *   status action.
+ * Not in this file: Rendering (src/OrderDetailsView.js), formatting (src/order-details-utils.js), or
+ *   the session token (the host transport sends it).
+ * Key dependencies: the host transport prop; @shared/order-status-events for the order read,
+ *   status writes, and the live stream.
  * See also: src/OrderDetailsView.js.
  */
 
 import { onMounted, onUnmounted, ref, watch } from "vue";
 import {
   requestAdminOrderStatusChange,
+  requestOrder,
   requestOrderCancellation,
   subscribeToAdminOrderStatusChanged,
   subscribeToOrderStatusChanged,
 } from "@shared/order-status-events";
 
-const AUTH_TOKEN_STORAGE_KEY = "ecommerce-shell:auth-token";
 const ORDER_DETAILS_ROUTE_PREFIX = "/order-details/";
-
-function readAuthTokenFromLocalStorage() {
-  try {
-    const storedToken = localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
-    return typeof storedToken === "string" ? storedToken : "";
-  } catch {
-    return "";
-  }
-}
 
 function readOrderIdFromPathname() {
   const pathName = window.location.pathname || "";
@@ -46,61 +38,24 @@ function readOrderIdFromPathname() {
   }
 }
 
-async function fetchOrderById(apiBaseUrl, orderId, authToken, signal, buildOrderRequestPath) {
-  const requestHeaders = {};
-  if (authToken) {
-    requestHeaders.Authorization = `Bearer ${authToken}`;
-  }
-  const relativePath =
-    typeof buildOrderRequestPath === "function"
-      ? buildOrderRequestPath(orderId)
-      : `/orders/${orderId}`;
-  const response = await fetch(`${apiBaseUrl}${relativePath}`, {
-    headers: requestHeaders,
-    signal,
-  });
-  if (!response.ok) {
-    const loadFailure = new Error(
-      `fetchOrderById - request failed: ${response.status} ${response.statusText}`,
-    );
-    loadFailure.status = response.status;
-    throw loadFailure;
-  }
-  return response.json();
-}
-
 /**
- * Loads the order from props or the mock API and exposes the request state.
+ * Loads the order from props or the host transport and exposes the request state.
  *
- * @param {{ order: object | null, apiBaseUrl: string, actor?: string, authToken?: string, getAuthToken?: () => string, transport?: { request: Function }, buildOrderRequestPath?: (orderId: string) => string, onStatusRejected?: (statusResult: { ok: false, code: string }) => void }} props - Component props. getAuthToken is the live host getter. A non-empty authToken overrides the ecommerce localStorage token. transport is the host shell event interface. onStatusRejected fires for any actor whose status write is rejected.
- * @returns {{ orderData: import("vue").Ref<object | null>, isLoading: import("vue").Ref<boolean>, loadError: import("vue").Ref<Error | null>, isMissingOrderId: import("vue").Ref<boolean>, actor: string, applyStatusAction: (nextStatus: string) => Promise<void> }} Reactive order state and the status action.
- * @sideEffects Performs an HTTP request on mount and prop changes, aborted on unmount or reload. Subscribes to the shared order-status stream for this actor.
+ * @param {{ order: object | null, actor?: string, transport?: { request: Function, subscribe: Function }, onStatusRejected?: (statusResult: { ok: false, code: string }) => void }} props - Component props. transport is the host shell event interface and carries the session. onStatusRejected fires for any actor whose status write is rejected.
+ * @returns {{ orderData: import("vue").Ref<object | null>, isLoading: import("vue").Ref<boolean>, loadError: import("vue").Ref<{ code: string } | null>, isMissingOrderId: import("vue").Ref<boolean>, actor: string, applyStatusAction: (nextStatus: string) => Promise<void> }} Reactive order state and the status action.
+ * @sideEffects Sends the order read on mount and prop changes. Subscribes to the shared order-status stream for this actor.
  */
 function useOrderDetails(props) {
   const orderData = ref(props.order || null);
   const isLoading = ref(false);
   const loadError = ref(null);
   const isMissingOrderId = ref(false);
-  let activeAbortController = null;
+  let activeLoadId = 0;
   let unsubscribeFromStatus = null;
-
-  const readAuthToken = () => {
-    if (typeof props.getAuthToken === "function") {
-      const liveToken = props.getAuthToken();
-      if (typeof liveToken === "string" && liveToken.trim() !== "") {
-        return liveToken;
-      }
-    }
-    if (typeof props.authToken === "string" && props.authToken.trim() !== "") {
-      return props.authToken;
-    }
-    return readAuthTokenFromLocalStorage();
-  };
 
   const applyStatusAction = async (nextStatus) => {
     const currentOrder = orderData.value;
-    const authToken = readAuthToken();
-    if (!currentOrder?.id || !authToken || !props.apiBaseUrl) {
+    if (!currentOrder?.id || !props.transport) {
       return;
     }
     const statusResult =
@@ -124,6 +79,9 @@ function useOrderDetails(props) {
   };
 
   const loadOrder = async () => {
+    activeLoadId += 1;
+    const loadId = activeLoadId;
+
     if (props.order) {
       orderData.value = props.order;
       isLoading.value = false;
@@ -132,7 +90,7 @@ function useOrderDetails(props) {
       return;
     }
 
-    if (!props.apiBaseUrl) {
+    if (!props.transport) {
       orderData.value = null;
       return;
     }
@@ -146,44 +104,23 @@ function useOrderDetails(props) {
       return;
     }
 
-    if (activeAbortController) {
-      activeAbortController.abort();
-    }
-
-    const abortController = new AbortController();
-    activeAbortController = abortController;
     isLoading.value = true;
     loadError.value = null;
     isMissingOrderId.value = false;
 
-    try {
-      const authToken = readAuthToken();
-      const fetchedOrder = await fetchOrderById(
-        props.apiBaseUrl,
-        orderId,
-        authToken,
-        abortController.signal,
-        props.buildOrderRequestPath,
-      );
-      if (!abortController.signal.aborted) {
-        orderData.value = fetchedOrder;
-      }
-    } catch (error) {
-      if (error.name === "AbortError") {
-        return;
-      }
-      console.warn("loadOrder - error");
-      console.warn(error);
-      loadError.value = error;
-      orderData.value = null;
-    } finally {
-      if (activeAbortController === abortController) {
-        activeAbortController = null;
-      }
-      if (!abortController.signal.aborted) {
-        isLoading.value = false;
-      }
+    const outcome = await requestOrder(props.transport, orderId);
+    if (loadId !== activeLoadId) {
+      return;
     }
+    if (outcome.ok) {
+      orderData.value = outcome.order;
+    } else {
+      console.warn("loadOrder - error");
+      console.warn(outcome);
+      loadError.value = outcome;
+      orderData.value = null;
+    }
+    isLoading.value = false;
   };
 
   onMounted(() => {
@@ -204,14 +141,11 @@ function useOrderDetails(props) {
       unsubscribeFromStatus();
       unsubscribeFromStatus = null;
     }
-    if (activeAbortController) {
-      activeAbortController.abort();
-      activeAbortController = null;
-    }
+    activeLoadId += 1;
   });
 
   watch(
-    () => [props.order, props.apiBaseUrl],
+    () => [props.order, props.transport],
     () => {
       loadOrder();
     },
