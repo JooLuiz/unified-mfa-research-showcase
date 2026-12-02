@@ -4,17 +4,23 @@
  *   each use case outcome onto an HTTP status.
  * Not in this file: Credential matching (src/domain/users.js), token helpers (src/domain/auth.js),
  *   or ticket issuing (src/domain/connectionTickets.js).
- * Key dependencies: src/domain/users.js; src/domain/auth.js; src/domain/connectionTickets.js.
+ * Key dependencies: src/domain/users.js; src/domain/connectionTickets.js (issueTicketForUser);
+ *   src/domain/useCaseCodes.js.
  * See also: src/server.js.
  */
 
 const express = require("express");
-const { extractTokenIssuedAt, resolveAuthenticatedUserId } = require("../domain/auth");
-const {
-  buildConnectionRolesFromUserRole,
-  issueConnectionTicket,
-} = require("../domain/connectionTickets");
+const { issueTicketForUser } = require("../domain/connectionTickets");
+const { UNAUTHORIZED_CODE, USER_NOT_FOUND_CODE } = require("../domain/useCaseCodes");
 const { authenticateUser } = require("../domain/users");
+
+/**
+ * HTTP status and message for each issueTicketForUser failure code.
+ */
+const TICKET_FAILURES = Object.freeze({
+  [UNAUTHORIZED_CODE]: { status: 401, message: "Missing or invalid token" },
+  [USER_NOT_FOUND_CODE]: { status: 404, message: "User not found" },
+});
 
 /**
  * Creates the authentication router.
@@ -27,27 +33,17 @@ function createAuthRouter(jsonStore) {
 
   router.post("/auth/connection-ticket", async (request, response) => {
     try {
-      const sessionRevocations = await jsonStore.readJsonFileWithDefault("sessionRevocations.json", []);
-      const userId = resolveAuthenticatedUserId(request.headers.authorization, sessionRevocations);
-      if (!userId) {
-        response.status(401).json({ message: "Missing or invalid token" });
-        return;
-      }
-
-      const usersData = await jsonStore.readJsonFile("users.json");
-      const matchingUser = usersData.find((userRecord) => userRecord.id === userId);
-      if (!matchingUser) {
-        response.status(404).json({ message: "User not found" });
-        return;
-      }
-
-      const connectionTicket = issueConnectionTicket({
-        userId: matchingUser.id,
-        roles: buildConnectionRolesFromUserRole(matchingUser.role),
-        tokenIssuedAt: extractTokenIssuedAt(request.headers.authorization),
+      const ticketOutcome = await issueTicketForUser({
+        jsonStore,
+        authorization: request.headers.authorization,
       });
+      if (!ticketOutcome.ok) {
+        const failure = TICKET_FAILURES[ticketOutcome.code];
+        response.status(failure.status).json({ message: failure.message });
+        return;
+      }
 
-      response.type("text/plain").send(connectionTicket);
+      response.type("text/plain").send(ticketOutcome.result.ticket);
     } catch (error) {
       response.status(500).json({
         message: "Unable to issue connection ticket",

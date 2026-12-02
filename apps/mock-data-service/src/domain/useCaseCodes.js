@@ -16,6 +16,7 @@ const ADMIN_REQUIRED_CODE = "admin-required";
 const STOCK_HOLDER_MISSING_CODE = "stock-holder-missing";
 const INVALID_REQUEST_CODE = "invalid-request";
 const FORBIDDEN_CODE = "forbidden";
+const UNAUTHORIZED_CODE = "unauthorized";
 
 /**
  * Finds one user record by id.
@@ -37,6 +38,7 @@ module.exports = {
   ORDER_NOT_FOUND_CODE,
   POST_NOT_FOUND_CODE,
   STOCK_HOLDER_MISSING_CODE,
+  UNAUTHORIZED_CODE,
   USER_NOT_FOUND_CODE,
   findUserById,
 };
