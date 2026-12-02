@@ -2,10 +2,10 @@
  * Serves session management routes for the mock data service.
  * Role: Handles POST /auth/sign-out-everywhere, mounted at /api. The live push to this user's
  *   other open tabs travels over the event-mesh gateway, not this route.
- * Not in this file: Session revocation pure domain math, token formatting, or the gateway
- *   broadcast (src/infrastructure/sessionEvents.js).
+ * Not in this file: Session revocation math, the sign-out use case (src/domain/signOutEverywhere.js),
+ *   token formatting, or the gateway broadcast (src/infrastructure/sessionEvents.js).
  * Key dependencies: sessionRevocations.json via jsonStore; src/domain/auth.js;
- *   src/domain/sessionRevocation.js; src/infrastructure/sessionEvents.js.
+ *   src/domain/signOutEverywhere.js; src/infrastructure/sessionEvents.js.
  * See also: src/server.js.
  *   On main this route also exposes GET /auth/session-stream (Server-Sent Events); this branch
  *   has no stream endpoint, since every tab already carries a gateway connection.
@@ -13,7 +13,7 @@
 
 const express = require("express");
 const { resolveAuthenticatedUserId } = require("../domain/auth");
-const { revokeAllSessionsForUser } = require("../domain/sessionRevocation");
+const { signOutEverywhere } = require("../domain/signOutEverywhere");
 
 /**
  * Creates the session router.
@@ -47,15 +47,11 @@ function createSessionRouter(jsonStore, sessionEventStream) {
         return;
       }
 
-      const revokedAt = Date.now();
-      const updatedRevocations = revokeAllSessionsForUser(
-        sessionRevocations,
-        authenticatedUserId,
-        revokedAt,
-      );
-      await jsonStore.writeJsonFile("sessionRevocations.json", updatedRevocations);
-
-      sessionEventStream.broadcastSessionRevoked(authenticatedUserId);
+      await signOutEverywhere({
+        jsonStore,
+        userId: authenticatedUserId,
+        streams: { session: sessionEventStream },
+      });
 
       response.status(204).end();
     } catch (error) {
