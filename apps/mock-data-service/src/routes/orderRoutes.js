@@ -2,7 +2,7 @@
  * Serves order routes for the mock data service.
  * Role: Handles POST /orders, GET /orders, and GET /orders/:orderId, mounted at /api.
  * Not in this file: Token helpers (src/domain/auth.js), the placement use case
- *   (src/domain/placeOrder.js), or the broadcast implementations
+ *   (src/domain/placeOrder.js), the read use cases (src/domain/readOrders.js), or the broadcast implementations
  *   (src/infrastructure/adminEvents.js, src/infrastructure/cartEvents.js,
  *   src/infrastructure/stockEvents.js).
  * Key dependencies: orders.json and users.json via the JSON store.
@@ -11,10 +11,21 @@
  */
 
 const express = require("express");
-const { resolveAuthenticatedUserId, isAdminUser } = require("../domain/auth");
+const { resolveAuthenticatedUserId } = require("../domain/auth");
 const { ORDER_REQUEST_INVALID_CODE } = require("../domain/orderProcessing");
 const { placeOrder } = require("../domain/placeOrder");
-const { USER_NOT_FOUND_CODE } = require("../domain/useCaseCodes");
+const { getOrderForUser, listOrdersForUser } = require("../domain/readOrders");
+const {
+  FORBIDDEN_CODE,
+  ORDER_NOT_FOUND_CODE,
+  USER_NOT_FOUND_CODE,
+} = require("../domain/useCaseCodes");
+
+const ORDER_READ_FAILURES = Object.freeze({
+  [ORDER_NOT_FOUND_CODE]: { status: 404, message: "Order not found" },
+  [USER_NOT_FOUND_CODE]: { status: 404, message: "User not found" },
+  [FORBIDDEN_CODE]: { status: 403, message: "Not allowed to access this order" },
+});
 
 /**
  * Creates the order router.
@@ -78,21 +89,21 @@ function createOrderRouter(
     }
   });
 
+  async function resolveCallerUserId(request) {
+    const sessionRevocations = await jsonStore.readJsonFileWithDefault("sessionRevocations.json", []);
+    return resolveAuthenticatedUserId(request.headers.authorization, sessionRevocations);
+  }
+
   router.get("/orders", async (request, response) => {
     try {
-      const sessionRevocations = await jsonStore.readJsonFileWithDefault("sessionRevocations.json", []);
-      const userIdFromToken = resolveAuthenticatedUserId(request.headers.authorization, sessionRevocations);
+      const userIdFromToken = await resolveCallerUserId(request);
       if (!userIdFromToken) {
         response.status(401).json({ message: "Missing or invalid token" });
         return;
       }
 
-      const ordersData = await jsonStore.readJsonFileWithDefault("orders.json", []);
-      const userOrders = ordersData.filter((order) => order.userId === userIdFromToken);
-      response.json({
-        total: userOrders.length,
-        items: userOrders,
-      });
+      const ordersResult = await listOrdersForUser({ jsonStore, userId: userIdFromToken });
+      response.json(ordersResult.result);
     } catch (error) {
       response.status(500).json({
         message: "Unable to load orders",
@@ -103,35 +114,24 @@ function createOrderRouter(
 
   router.get("/orders/:orderId", async (request, response) => {
     try {
-      const sessionRevocations = await jsonStore.readJsonFileWithDefault("sessionRevocations.json", []);
-      const userIdFromToken = resolveAuthenticatedUserId(request.headers.authorization, sessionRevocations);
+      const userIdFromToken = await resolveCallerUserId(request);
       if (!userIdFromToken) {
         response.status(401).json({ message: "Missing or invalid token" });
         return;
       }
 
-      const ordersData = await jsonStore.readJsonFileWithDefault("orders.json", []);
-      const matchingOrder = ordersData.find(
-        (order) => order.id === request.params.orderId,
-      );
-
-      if (!matchingOrder) {
-        response.status(404).json({ message: "Order not found" });
+      const orderResult = await getOrderForUser({
+        jsonStore,
+        userId: userIdFromToken,
+        orderId: request.params.orderId,
+      });
+      if (!orderResult.ok) {
+        const failure = ORDER_READ_FAILURES[orderResult.code];
+        response.status(failure.status).json({ message: failure.message });
         return;
       }
 
-      const usersData = await jsonStore.readJsonFile("users.json");
-      const requestingUser = usersData.find((userRecord) => userRecord.id === userIdFromToken);
-      if (!requestingUser) {
-        response.status(404).json({ message: "User not found" });
-        return;
-      }
-      if (!isAdminUser(requestingUser) && matchingOrder.userId !== userIdFromToken) {
-        response.status(403).json({ message: "Not allowed to access this order" });
-        return;
-      }
-
-      response.json(matchingOrder);
+      response.json(orderResult.result);
     } catch (error) {
       response.status(500).json({
         message: "Unable to load order",

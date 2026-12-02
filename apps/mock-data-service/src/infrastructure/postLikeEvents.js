@@ -68,7 +68,18 @@ function createPostLikeEventStream() {
     broadcastEvent(POST_LIKES_CHANGED_EVENT_NAME, payload);
   }
 
-  return { registerClient, broadcastEvent, broadcastLikesChanged };
+  /**
+   * Writes a newly created post to every currently connected social client.
+   *
+   * @param {object} post - Post with its public author.
+   * @returns {void}
+   * @sideEffects Writes to every open social SSE response.
+   */
+  function broadcastPostCreated(post) {
+    broadcastEvent(POST_CREATED_EVENT_NAME, post);
+  }
+
+  return { registerClient, broadcastEvent, broadcastLikesChanged, broadcastPostCreated };
 }
 
 module.exports = {

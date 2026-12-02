@@ -98,10 +98,35 @@ function markExportJobFailed(requestId, errorCode) {
   return exportJob;
 }
 
+const EXPORT_NOT_FOUND_CODE = "export-not-found";
+const EXPORT_NOT_READY_CODE = "export-not-ready";
+
+/**
+ * Reads the CSV of a completed export job the user owns.
+ *
+ * @param {string} requestId - Export job identifier.
+ * @param {string} userId - Authenticated user identifier.
+ * @returns {{ ok: true, result: { fileName: string, csvContent: string } } | { ok: false, code: string }}
+ *   The CSV, or EXPORT_NOT_FOUND_CODE (unknown or foreign) / EXPORT_NOT_READY_CODE (not completed).
+ */
+function getCompletedExportForUser(requestId, userId) {
+  const exportJob = findExportJobForUser(requestId, userId);
+  if (!exportJob) {
+    return { ok: false, code: EXPORT_NOT_FOUND_CODE };
+  }
+  if (exportJob.status !== EXPORT_JOB_STATUSES.completed) {
+    return { ok: false, code: EXPORT_NOT_READY_CODE };
+  }
+  return { ok: true, result: { fileName: exportJob.fileName, csvContent: exportJob.csvContent } };
+}
+
 module.exports = {
   EXPORT_JOB_STATUSES,
+  EXPORT_NOT_FOUND_CODE,
+  EXPORT_NOT_READY_CODE,
   createExportJob,
   findExportJobForUser,
+  getCompletedExportForUser,
   markExportJobCompleted,
   markExportJobFailed,
 };
