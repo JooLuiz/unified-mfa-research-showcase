@@ -1,8 +1,8 @@
 /**
  * Serves post routes for the mock data service.
  * Role: Handles GET and POST /posts, mounted at /api.
- * Not in this file: Token helpers (src/domain/auth.js), id generation
- *   (src/domain/identifiers.js), the admin broadcast implementation
+ * Not in this file: Token helpers (src/domain/auth.js), the creation use case
+ *   (src/domain/createPost.js), the admin broadcast implementation
  *   (src/infrastructure/adminEvents.js), or the like toggle/stream
  *   (src/infrastructure/postLikeEvents.js; main: src/routes/postLikeRoutes.js;
  *   mesh: src/inbound/postLikeHandler.js).
@@ -11,17 +11,22 @@
  */
 
 const express = require("express");
-const { buildPublicUser, resolveAuthenticatedUserId } = require("../domain/auth");
-const { generateIdentifier } = require("../domain/identifiers");
+const { resolveAuthenticatedUserId } = require("../domain/auth");
+const { createPost } = require("../domain/createPost");
 const { getPost, listPosts } = require("../domain/posts");
-const { recordPostCreatedNotifications } = require("../domain/notificationTriggers");
+const { INVALID_REQUEST_CODE, USER_NOT_FOUND_CODE } = require("../domain/useCaseCodes");
+
+const POST_CREATE_FAILURES = Object.freeze({
+  [USER_NOT_FOUND_CODE]: { status: 404, message: "User not found" },
+  [INVALID_REQUEST_CODE]: { status: 400, message: "Post content is required" },
+});
 
 /**
  * Creates the post router.
  *
  * @param {{ readJsonFile: (fileName: string) => Promise<any>, writeJsonFile: (fileName: string, data: any) => Promise<void>, readJsonFileWithDefault: (fileName: string, defaultValue: any) => Promise<any> }} jsonStore - JSON file store bound to the data directory.
  * @param {{ broadcastEvent: (eventType: string, payload: object) => void }} adminEventStream - Broadcaster notified when a new post is created.
- * @param {{ broadcastEvent: (eventType: string, payload: object) => void }} postLikeEventStream - Social live-updates registry; reused here to push the new post to every open social tab, over the same connection likes already use.
+ * @param {{ broadcastPostCreated: (post: object) => void }} postLikeEventStream - Social live-updates registry; reused here to push the new post to every open social tab, over the same connection likes already use.
  * @param {{ broadcastNotificationChanged: (userId: string, shell: string, notification: object) => void }} [notificationInboxEventStream] - Broadcaster for notification inbox rows.
  * @returns {import("express").Router} Router with the /posts routes.
  */
@@ -78,61 +83,23 @@ function createPostRouter(jsonStore, adminEventStream, postLikeEventStream, noti
         return;
       }
 
-      const usersData = await jsonStore.readJsonFile("users.json");
-      const matchingUser = usersData.find(
-        (userRecord) => userRecord.id === userIdFromToken,
-      );
-      if (!matchingUser) {
-        response.status(404).json({ message: "User not found" });
+      const createResult = await createPost({
+        jsonStore,
+        userId: userIdFromToken,
+        payload: request.body,
+        streams: {
+          admin: adminEventStream,
+          communityPosts: postLikeEventStream,
+          notificationInbox: notificationInboxEventStream,
+        },
+      });
+      if (!createResult.ok) {
+        const failure = POST_CREATE_FAILURES[createResult.code];
+        response.status(failure.status).json({ message: failure.message });
         return;
       }
 
-      const postPayload = request.body || {};
-      const trimmedContent =
-        typeof postPayload.content === "string" ? postPayload.content.trim() : "";
-      if (!trimmedContent) {
-        response.status(400).json({ message: "Post content is required" });
-        return;
-      }
-
-      const trimmedImageUrl =
-        typeof postPayload.imageUrl === "string" ? postPayload.imageUrl.trim() : "";
-
-      const newPost = {
-        id: generateIdentifier("post"),
-        authorId: matchingUser.id,
-        content: trimmedContent,
-        imageUrl: trimmedImageUrl || null,
-        createdAt: new Date().toISOString(),
-        likes: 0,
-        comments: 0,
-      };
-
-      const postsData = await jsonStore.readJsonFile("posts.json");
-      const updatedPosts = [newPost, ...postsData];
-      await jsonStore.writeJsonFile("posts.json", updatedPosts);
-
-      const postWithAuthor = {
-        ...newPost,
-        author: buildPublicUser(matchingUser),
-      };
-
-      adminEventStream.broadcastEvent("post_created", postWithAuthor);
-      if (typeof postLikeEventStream.broadcastPostCreated === "function") {
-        postLikeEventStream.broadcastPostCreated(postWithAuthor);
-      } else {
-        postLikeEventStream.broadcastEvent("community.post-created", postWithAuthor);
-      }
-
-      if (notificationInboxEventStream) {
-        await recordPostCreatedNotifications({
-          jsonStore,
-          notificationInboxEventStream,
-          post: postWithAuthor,
-        });
-      }
-
-      response.status(201).json(postWithAuthor);
+      response.status(201).json(createResult.result);
     } catch (error) {
       response.status(500).json({
         message: "Unable to create post",

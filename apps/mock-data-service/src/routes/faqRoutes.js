@@ -1,14 +1,14 @@
 /**
  * Serves FAQ submission routes for the mock data service.
  * Role: Handles POST /faq, mounted at /api.
- * Not in this file: Token helpers (src/domain/auth.js) or id generation (src/domain/identifiers.js).
+ * Not in this file: Token helpers (src/domain/auth.js) or the submission use case (src/domain/submitFaqAnswer.js).
  * Key dependencies: faq-answers.json via the JSON store (created on first submission).
  * See also: src/server.js.
  */
 
 const express = require("express");
 const { resolveAuthenticatedUserId } = require("../domain/auth");
-const { generateIdentifier } = require("../domain/identifiers");
+const { submitFaqAnswer } = require("../domain/submitFaqAnswer");
 
 /**
  * Creates the FAQ router.
@@ -21,40 +21,21 @@ function createFaqRouter(jsonStore) {
 
   router.post("/faq", async (request, response) => {
     try {
-      const faqPayload = request.body || {};
-      const trimmedName = typeof faqPayload.name === "string" ? faqPayload.name.trim() : "";
-      const trimmedEmail = typeof faqPayload.email === "string" ? faqPayload.email.trim() : "";
-      const trimmedQuestion =
-        typeof faqPayload.question === "string" ? faqPayload.question.trim() : "";
-      const trimmedContactMethod =
-        typeof faqPayload.contactMethod === "string"
-          ? faqPayload.contactMethod.trim()
-          : "";
-
-      if (!trimmedName || !trimmedEmail || !trimmedQuestion) {
+      const sessionRevocations = await jsonStore.readJsonFileWithDefault("sessionRevocations.json", []);
+      const userIdFromToken = resolveAuthenticatedUserId(request.headers.authorization, sessionRevocations);
+      const submitResult = await submitFaqAnswer({
+        jsonStore,
+        userId: userIdFromToken,
+        payload: request.body,
+      });
+      if (!submitResult.ok) {
         response.status(400).json({
           message: "Name, email, and question are required",
         });
         return;
       }
 
-      const sessionRevocations = await jsonStore.readJsonFileWithDefault("sessionRevocations.json", []);
-      const userIdFromToken = resolveAuthenticatedUserId(request.headers.authorization, sessionRevocations);
-      const newFaqAnswer = {
-        id: generateIdentifier("faq"),
-        name: trimmedName,
-        email: trimmedEmail,
-        question: trimmedQuestion,
-        contactMethod: trimmedContactMethod,
-        submittedAt: new Date().toISOString(),
-        submittedByUserId: userIdFromToken || null,
-      };
-
-      const faqAnswers = await jsonStore.readJsonFileWithDefault("faq-answers.json", []);
-      faqAnswers.push(newFaqAnswer);
-      await jsonStore.writeJsonFile("faq-answers.json", faqAnswers);
-
-      response.status(201).json(newFaqAnswer);
+      response.status(201).json(submitResult.result);
     } catch (error) {
       response.status(500).json({
         message: "Unable to save FAQ answer",

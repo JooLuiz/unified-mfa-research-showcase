@@ -10,8 +10,11 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const {
   EXPORT_JOB_STATUSES,
+  EXPORT_NOT_FOUND_CODE,
+  EXPORT_NOT_READY_CODE,
   createExportJob,
   findExportJobForUser,
+  getCompletedExportForUser,
   markExportJobCompleted,
   markExportJobFailed,
 } = require("./exportJobs");
@@ -56,4 +59,28 @@ test("markExportJobCompleted stores the CSV and markExportJobFailed stores the e
 
   assert.equal(markExportJobCompleted("missing-export", "csv"), null);
   assert.equal(markExportJobFailed("missing-export", "export-failed"), null);
+});
+
+test("getCompletedExportForUser returns the CSV only for the owner of a completed job", () => {
+  const exportJob = createExportJob({
+    userId: "u-01",
+    kind: "orders",
+    fileName: "my-orders.csv",
+  });
+
+  assert.deepEqual(getCompletedExportForUser(exportJob.id, "u-01"), {
+    ok: false,
+    code: EXPORT_NOT_READY_CODE,
+  });
+
+  markExportJobCompleted(exportJob.id, "id,total");
+
+  assert.deepEqual(getCompletedExportForUser(exportJob.id, "u-01"), {
+    ok: true,
+    result: { fileName: "my-orders.csv", csvContent: "id,total" },
+  });
+  assert.deepEqual(getCompletedExportForUser(exportJob.id, "u-02"), {
+    ok: false,
+    code: EXPORT_NOT_FOUND_CODE,
+  });
 });
