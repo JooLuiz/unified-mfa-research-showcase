@@ -11,20 +11,17 @@
  */
 
 const express = require("express");
-const { resolveAuthenticatedUserId, isAdminUser } = require("../domain/auth");
+const { resolveAuthenticatedUserId } = require("../domain/auth");
 const {
   getOrderForAdmin,
   listAllOrdersForAdmin,
   listAllPostsForAdmin,
 } = require("../domain/adminReads");
-const {
-  buildConnectionRolesFromUserRole,
-  issueConnectionTicket,
-  consumeConnectionTicket,
-} = require("../domain/connectionTickets");
+const { consumeConnectionTicket, issueTicketForUser } = require("../domain/connectionTickets");
 const {
   ADMIN_REQUIRED_CODE,
   ORDER_NOT_FOUND_CODE,
+  UNAUTHORIZED_CODE,
   USER_NOT_FOUND_CODE,
 } = require("../domain/useCaseCodes");
 
@@ -36,6 +33,15 @@ const ADMIN_READ_FAILURES = Object.freeze({
 });
 
 /**
+ * HTTP status and message for each issueTicketForUser failure code.
+ */
+const TICKET_FAILURES = Object.freeze({
+  [UNAUTHORIZED_CODE]: { status: 401, message: "Missing or invalid token" },
+  [USER_NOT_FOUND_CODE]: { status: 404, message: "User not found" },
+  [ADMIN_REQUIRED_CODE]: { status: 403, message: "Admin access required" },
+});
+
+/**
  * Creates the admin router.
  *
  * @param {{ readJsonFile: (fileName: string) => Promise<any>, readJsonFileWithDefault: (fileName: string, defaultValue: any) => Promise<any> }} jsonStore - JSON file store bound to the data directory.
@@ -44,29 +50,6 @@ const ADMIN_READ_FAILURES = Object.freeze({
  */
 function createAdminRouter(jsonStore, adminEventStream) {
   const router = express.Router();
-
-  async function requireAdminUser(request, response) {
-    const sessionRevocations = await jsonStore.readJsonFileWithDefault("sessionRevocations.json", []);
-    const userIdFromToken = resolveAuthenticatedUserId(request.headers.authorization, sessionRevocations);
-    if (!userIdFromToken) {
-      response.status(401).json({ message: "Missing or invalid token" });
-      return null;
-    }
-
-    const usersData = await jsonStore.readJsonFile("users.json");
-    const matchingUser = usersData.find(
-      (userRecord) => userRecord.id === userIdFromToken,
-    );
-    if (!matchingUser) {
-      response.status(404).json({ message: "User not found" });
-      return null;
-    }
-    if (!isAdminUser(matchingUser)) {
-      response.status(403).json({ message: "Admin access required" });
-      return null;
-    }
-    return matchingUser;
-  }
 
   /**
    * Registers one admin GET route that runs an admin read use case for the token's user.
@@ -123,17 +106,17 @@ function createAdminRouter(jsonStore, adminEventStream) {
    */
   router.post("/admin/connection-tickets", async (request, response) => {
     try {
-      const adminUser = await requireAdminUser(request, response);
-      if (!adminUser) {
+      const ticketOutcome = await issueTicketForUser({
+        jsonStore,
+        authorization: request.headers.authorization,
+        requireAdmin: true,
+      });
+      if (!ticketOutcome.ok) {
+        const failure = TICKET_FAILURES[ticketOutcome.code];
+        response.status(failure.status).json({ message: failure.message });
         return;
       }
-
-      const ticket = issueConnectionTicket({
-        userId: adminUser.id,
-        roles: buildConnectionRolesFromUserRole(adminUser.role),
-      });
-
-      response.json({ ticket });
+      response.json({ ticket: ticketOutcome.result.ticket });
     } catch (error) {
       response.status(500).json({
         message: "Unable to issue connection ticket",

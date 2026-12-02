@@ -11,12 +11,8 @@
  */
 
 const express = require("express");
-const { resolveAuthenticatedUserId, isAdminUser } = require("../domain/auth");
-const {
-  buildConnectionRolesFromUserRole,
-  consumeConnectionTicket,
-  issueConnectionTicket,
-} = require("../domain/connectionTickets");
+const { resolveAuthenticatedUserId } = require("../domain/auth");
+const { consumeConnectionTicket, issueTicketForUser } = require("../domain/connectionTickets");
 const {
   ORDER_STATUS_INVALID_TRANSITION_CODE,
   ORDER_STATUS_NOT_ALLOWED_CODE,
@@ -26,6 +22,7 @@ const {
   ADMIN_REQUIRED_CODE,
   INVALID_ACTOR_CODE,
   ORDER_NOT_FOUND_CODE,
+  UNAUTHORIZED_CODE,
   USER_NOT_FOUND_CODE,
 } = require("../domain/useCaseCodes");
 
@@ -47,28 +44,16 @@ const ORDER_STATUS_FAILURE_RESPONSES = Object.freeze({
   },
 });
 
-const ORDER_STATUS_SSE_HEARTBEAT_INTERVAL_MS = 20_000;
-
 /**
- * Reads users.json and returns the user that matches the bearer token.
- *
- * @param {import("express").Request} request - Incoming request with an Authorization header.
- * @param {{ readJsonFile: (fileName: string) => Promise<Array<{ id: string, role?: string }>> }} jsonStore - JSON file store.
- * @returns {Promise<object | { status: number, message: string }>} Matching user, or an HTTP error body.
+ * HTTP status and message for each issueTicketForUser failure code.
  */
-async function resolveAuthenticatedUser(request, jsonStore) {
-  const sessionRevocations = await jsonStore.readJsonFileWithDefault("sessionRevocations.json", []);
-  const userIdFromToken = resolveAuthenticatedUserId(request.headers.authorization, sessionRevocations);
-  if (!userIdFromToken) {
-    return { status: 401, message: "Missing or invalid token" };
-  }
-  const usersData = await jsonStore.readJsonFile("users.json");
-  const matchingUser = usersData.find((userRecord) => userRecord.id === userIdFromToken);
-  if (!matchingUser) {
-    return { status: 404, message: "User not found" };
-  }
-  return matchingUser;
-}
+const TICKET_FAILURES = Object.freeze({
+  [UNAUTHORIZED_CODE]: { status: 401, message: "Missing or invalid token" },
+  [USER_NOT_FOUND_CODE]: { status: 404, message: "User not found" },
+  [ADMIN_REQUIRED_CODE]: { status: 403, message: "Admin access required" },
+});
+
+const ORDER_STATUS_SSE_HEARTBEAT_INTERVAL_MS = 20_000;
 
 /**
  * Opens an SSE response and keeps it alive until the client disconnects.
@@ -166,16 +151,16 @@ function createOrderStatusRouter(
    */
   router.post("/orders/connection-tickets", async (request, response) => {
     try {
-      const authenticatedUser = await resolveAuthenticatedUser(request, jsonStore);
-      if (authenticatedUser.status) {
-        response.status(authenticatedUser.status).json({ message: authenticatedUser.message });
+      const ticketOutcome = await issueTicketForUser({
+        jsonStore,
+        authorization: request.headers.authorization,
+      });
+      if (!ticketOutcome.ok) {
+        const failure = TICKET_FAILURES[ticketOutcome.code];
+        response.status(failure.status).json({ message: failure.message });
         return;
       }
-      const ticket = issueConnectionTicket({
-        userId: authenticatedUser.id,
-        roles: buildConnectionRolesFromUserRole(authenticatedUser.role),
-      });
-      response.json({ ticket });
+      response.json({ ticket: ticketOutcome.result.ticket });
     } catch (error) {
       response.status(500).json({
         message: "Unable to issue connection ticket",
@@ -205,20 +190,17 @@ function createOrderStatusRouter(
    */
   router.post("/admin/orders/connection-tickets", async (request, response) => {
     try {
-      const authenticatedUser = await resolveAuthenticatedUser(request, jsonStore);
-      if (authenticatedUser.status) {
-        response.status(authenticatedUser.status).json({ message: authenticatedUser.message });
-        return;
-      }
-      if (!isAdminUser(authenticatedUser)) {
-        response.status(403).json({ message: "Admin access required" });
-        return;
-      }
-      const ticket = issueConnectionTicket({
-        userId: authenticatedUser.id,
-        roles: buildConnectionRolesFromUserRole(authenticatedUser.role),
+      const ticketOutcome = await issueTicketForUser({
+        jsonStore,
+        authorization: request.headers.authorization,
+        requireAdmin: true,
       });
-      response.json({ ticket });
+      if (!ticketOutcome.ok) {
+        const failure = TICKET_FAILURES[ticketOutcome.code];
+        response.status(failure.status).json({ message: failure.message });
+        return;
+      }
+      response.json({ ticket: ticketOutcome.result.ticket });
     } catch (error) {
       response.status(500).json({
         message: "Unable to issue connection ticket",
