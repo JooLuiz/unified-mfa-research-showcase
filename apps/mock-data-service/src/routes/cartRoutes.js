@@ -10,11 +10,12 @@
 
 const express = require("express");
 const { resolveAuthenticatedUserId } = require("../domain/auth");
+const { consumeConnectionTicket, issueTicketForUser } = require("../domain/connectionTickets");
 const {
-  buildConnectionRolesFromUserRole,
-  consumeConnectionTicket,
-  issueConnectionTicket,
-} = require("../domain/connectionTickets");
+  ADMIN_REQUIRED_CODE,
+  UNAUTHORIZED_CODE,
+  USER_NOT_FOUND_CODE,
+} = require("../domain/useCaseCodes");
 const {
   CART_REQUEST_INVALID_CODE,
   getCartForUser,
@@ -24,6 +25,15 @@ const { saveCart } = require("../domain/saveCart");
 const GUEST_STOCK_SESSION_HEADER_NAME = "x-stock-session-to-release";
 
 const CART_SSE_HEARTBEAT_INTERVAL_MS = 20_000;
+
+/**
+ * HTTP status and message for each issueTicketForUser failure code.
+ */
+const TICKET_FAILURES = Object.freeze({
+  [UNAUTHORIZED_CODE]: { status: 401, message: "Missing or invalid token" },
+  [USER_NOT_FOUND_CODE]: { status: 404, message: "User not found" },
+  [ADMIN_REQUIRED_CODE]: { status: 403, message: "Admin access required" },
+});
 
 /**
  * Reads users.json and returns the user that matches the bearer token.
@@ -121,17 +131,16 @@ function createCartRouter(jsonStore, cartEventStream, stockEventStream) {
    */
   router.post("/cart/connection-tickets", async (request, response) => {
     try {
-      const authenticatedUser = await resolveAuthenticatedUser(request, jsonStore);
-      if (authenticatedUser.status) {
-        response.status(authenticatedUser.status).json({ message: authenticatedUser.message });
+      const ticketOutcome = await issueTicketForUser({
+        jsonStore,
+        authorization: request.headers.authorization,
+      });
+      if (!ticketOutcome.ok) {
+        const failure = TICKET_FAILURES[ticketOutcome.code];
+        response.status(failure.status).json({ message: failure.message });
         return;
       }
-
-      const ticket = issueConnectionTicket({
-        userId: authenticatedUser.userId,
-        roles: buildConnectionRolesFromUserRole(authenticatedUser.role),
-      });
-      response.json({ ticket });
+      response.json({ ticket: ticketOutcome.result.ticket });
     } catch (error) {
       response.status(500).json({
         message: "Unable to issue connection ticket",
