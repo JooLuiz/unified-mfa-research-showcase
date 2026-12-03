@@ -7,12 +7,7 @@
  *   On main these are HTTP routes and SSE streams; this branch publishes gateway commands.
  */
 
-import {
-  bearerHeaders,
-  downloadCsvFile,
-  readAcceptedOutcome,
-  readJsonOutcome,
-} from "@shared/server-events";
+import { createServerRequest, downloadCsvFile, readAcceptedOutcome } from "@shared/server-events";
 
 const ORDERS_EXPORT_FILE_NAME = "my-orders.csv";
 
@@ -22,27 +17,19 @@ const ORDERS_EXPORT_FILE_NAME = "my-orders.csv";
 function createEcommerceEndpoints() {
   return {
     requests: {
-      "cart:fetch": {
-        method: "GET",
-        path() {
-          return "/cart";
-        },
-        headers(authToken) {
-          return bearerHeaders(authToken);
-        },
+      "cart:fetch": createServerRequest("cart:fetch", {
         rejectWithoutAuth: true,
         missingAuthResult: { ok: false },
         networkResult() {
           return { ok: false };
         },
-        async parse(response) {
-          if (!response.ok) {
-            return { ok: false };
-          }
-          const cart = await response.json();
-          return { ok: true, cart };
+        toOutcome(payload) {
+          return { ok: true, cart: payload.cart };
         },
-      },
+        toRejection() {
+          return { ok: false };
+        },
+      }),
       "cart:save": {
         publishTopic: "cart-sync",
         publishEvent: "upsert",
@@ -65,24 +52,15 @@ function createEcommerceEndpoints() {
         },
         toOutcome: readAcceptedOutcome,
       },
-      "faq:submit": {
-        method: "POST",
-        path() {
-          return "/faq";
-        },
-        headers(authToken) {
-          return bearerHeaders(authToken, { "Content-Type": "application/json" });
-        },
-        body(payload) {
-          return payload.answer;
-        },
+      "faq:submit": createServerRequest("faq:submit", {
+        fields: ["answer"],
         networkResult() {
           return { ok: false };
         },
-        parse(response) {
-          return readJsonOutcome(response, "answer");
+        toOutcome(payload) {
+          return { ok: true, answer: payload.answer };
         },
-      },
+      }),
       "orders:place": {
         publishTopic: "orders",
         publishEvent: "requested",
@@ -107,7 +85,7 @@ function createEcommerceEndpoints() {
 }
 
 /**
- * Builds the CSV export command: request the job, then download the finished file.
+ * Builds the CSV export command: request the job, then save the CSV the completed reply carries.
  *
  * @param {string} fileName - Download name shown by the browser.
  * @returns {object} Gateway command descriptor.
@@ -122,17 +100,15 @@ function createExportCommand(fileName) {
       return { requestId, kind: payload.kind };
     },
     toOutcome(payload) {
-      return payload.code ? { ok: false, code: payload.code } : { ok: true, jobId: payload.jobId };
+      return payload.code
+        ? { ok: false, code: payload.code }
+        : { ok: true, jobId: payload.jobId, csvText: payload.csvText ?? null };
     },
-    async afterAccept(outcome, payload, { apiBaseUrl, authToken }) {
+    async afterAccept(outcome) {
       if (!outcome.jobId || typeof document === "undefined") {
         return;
       }
-      const response = await fetch(`${apiBaseUrl}/exports/${encodeURIComponent(outcome.jobId)}/download`, {
-        headers: bearerHeaders(authToken),
-      });
-      const csvText = response.ok ? await response.text() : null;
-      await downloadCsvFile(csvText, fileName);
+      await downloadCsvFile(outcome.csvText, fileName);
     },
   };
 }

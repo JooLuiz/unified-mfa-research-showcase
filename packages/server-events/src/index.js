@@ -8,13 +8,16 @@
  *   src/eventEndpoints.js.
  * See also: src/index.d.ts.
  *   main also exports exchangeTicket for SSE connection tickets; this branch has no SSE streams.
- *   main also exports isPageContract and pageEventName for its window-event shells.
+ *   main also exports isPageContract and pageEventName for its window-event shells, and
+ *   bearerHeaders and readJsonOutcome for its HTTP descriptors; this branch sends no HTTP requests.
  */
 
 export { createServerEvents } from "./createServerEvents.js";
+export { createConnectionTickets } from "./createConnectionTickets.js";
+export { closeServerConnection } from "./openEventConnection.js";
 export { composeShellEvents } from "./composeShellEvents.js";
 export { createFrameMessageEvents } from "./createFrameMessageEvents.js";
 export { createPageEvents } from "./createPageEvents.js";
-export { bearerHeaders, readAcceptedOutcome, readJsonOutcome } from "./eventEndpoints.js";
+export { readAcceptedOutcome } from "./eventEndpoints.js";
 export { downloadCsvFile } from "./downloadCsvFile.js";
-export { createResourceRead } from "./createResourceRead.js";
+export { createResourceRead, createServerRequest } from "./createResourceRead.js";

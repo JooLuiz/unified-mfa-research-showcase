@@ -1,4 +1,9 @@
-import { publishAuthSessionChanged, publishPostLoginRedirectChanged, shellTransport } from "../events/eventBus";
+import {
+  connectionTickets,
+  publishAuthSessionChanged,
+  publishPostLoginRedirectChanged,
+  shellTransport,
+} from "../events/eventBus";
 import {
   requestCurrentUser,
   startSessionLiveEvents,
@@ -10,15 +15,14 @@ import {
   takePostLoginRedirect,
   writeStoredAuthRecord,
 } from "../notifications/sessionState";
-import { AUTH_TOKEN_STORAGE_KEY, MOCK_API_BASE_URL } from "./constants";
 
+// The session revocation watch starts from the lifecycle's startLiveEvents once the ticketed
+// connection is open. Starting it here would use the mesh client before the lifecycle configures
+// it, and a stored session now opens from a guest connection first.
 function readStoredAuth(appState) {
   const storedAuth = readStoredAuthRecord();
   appState.authToken = storedAuth?.token || null;
   appState.currentUser = storedAuth?.user || null;
-  if (appState.authToken) {
-    startSessionLiveEvents(shellTransport);
-  }
 }
 
 function persistAuth(appState) {
@@ -107,40 +111,45 @@ async function refreshCurrentUserFromApi(appState) {
 }
 
 /**
- * Fetches a one-time connection ticket for the authenticated session.
+ * Session lifecycle hooks that tie the signed-in state to a ticketed gateway connection.
+ * A tab counts as signed in for the lifecycle only when it holds a token and can open (or has
+ * open) a ticketed connection. A stored token without a ticket boots as a guest and exchanges the
+ * token for a ticket over that guest connection, then syncs into the signed-in connection.
  *
- * @param {string} authToken - Current Bearer token.
- * @returns {Promise<string>} Plain-text connection ticket for WebSocket upgrade.
+ * @param {{ authToken: string | null }} appState - Shell state holding the stored token.
+ * @param {() => { sync: () => void }} getAuthSession - Reads the lifecycle once it exists.
+ * @returns {{ isAuthenticated: () => boolean, openStoredSession: () => boolean }}
+ *   openStoredSession returns true when it started opening a stored session.
+ * @sideEffects Registers the ticket-missing fallback: a reconnect without a ticket reopens the session.
  */
-async function fetchConnectionTicket(authToken) {
-  const response = await fetch(`${MOCK_API_BASE_URL}/auth/connection-ticket`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${authToken}`,
+function createTicketedSessionHooks(appState, getAuthSession) {
+  connectionTickets.onTicketMissing(() => getAuthSession().sync());
+  return {
+    isAuthenticated: () => Boolean(appState.authToken) && connectionTickets.canOpenTicketedConnection(),
+    openStoredSession() {
+      if (!appState.authToken) {
+        return false;
+      }
+      connectionTickets
+        .openStoredSession(appState.authToken, (outcome) => {
+          if (outcome.ok) {
+            getAuthSession().sync();
+            return;
+          }
+          if (outcome.code === "network-error" || outcome.code === "timeout") {
+            console.warn("openStoredSession - error");
+            console.warn(outcome);
+            return;
+          }
+          clearAuthSession(appState);
+        })
+        .catch((error) => {
+          console.warn("openStoredSession - error");
+          console.warn(error);
+        });
+      return true;
     },
-  });
-
-  if (!response.ok) {
-    throw new Error(
-      `fetchConnectionTicket - request failed: ${response.status} ${response.statusText}`,
-    );
-  }
-
-  return response.text();
-}
-
-/**
- * Fetches a WebSocket connection ticket for the token stored in this tab.
- *
- * @returns {Promise<string>} Plain-text connection ticket.
- * @sideEffects Reads localStorage and POSTs to the ticket endpoint. Rejects when no token is stored.
- */
-async function fetchStoredConnectionTicket() {
-  const authToken = localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
-  if (!authToken) {
-    throw new Error("missing auth token for connection ticket");
-  }
-  return fetchConnectionTicket(authToken);
+  };
 }
 
 export {
@@ -153,6 +162,5 @@ export {
   rememberPostLoginRedirect,
   consumePostLoginRedirect,
   refreshCurrentUserFromApi,
-  fetchConnectionTicket,
-  fetchStoredConnectionTicket,
+  createTicketedSessionHooks,
 };

@@ -1,7 +1,8 @@
 /**
  * Shared reply readers for server command descriptors.
- * Role: Turns a gateway reply payload, or an HTTP Response for the few HTTP descriptors, into the
- *   { ok } outcome each command already returns.
+ * Role: Turns a gateway reply payload into the { ok } outcome each command already returns.
+ *   readJsonOutcome and readResourceOutcome read a fetch Response; no descriptor uses them on this
+ *   branch, but the shared readResponse.test.js covers them on every branch, so they stay.
  * Not in this file: Topic selection, reply waiting, or browser downloads.
  * Key dependencies: None.
  * See also: src/eventEndpoints.js; src/openEventConnection.js.
@@ -57,7 +58,7 @@ function readAcceptedOutcome(payload) {
 }
 
 /**
- * Reads a JSON body and stores it under one key. Used by HTTP descriptors (method, no publishTopic).
+ * Reads a JSON body and stores it under one key. Main's HTTP descriptors use it; see the file header.
  *
  * @param {Response} response - Write response whose body is the saved resource.
  * @param {string} key - Outcome property that receives the parsed body.

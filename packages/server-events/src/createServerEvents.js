@@ -5,7 +5,8 @@
  * Key dependencies: src/eventEndpoints.js; src/openEventConnection.js; event-mesh/mesh.
  * See also: apps/ecommerce-shell/src/events/eventBus.js.
  *   On main this adapter sends HTTP requests and opens EventSource streams; this branch publishes
- *   gateway commands and keeps HTTP only for the reads and writes the gateway does not serve.
+ *   every request as a gateway command. getApiBaseUrl is accepted so callers match main; it is
+ *   unused here.
  *   MFEs call this without `client` and get the shared mesh singleton; shells pass it explicitly.
  */
 
@@ -15,8 +16,9 @@ import { requestReply, subscribeToEventConnection } from "./openEventConnection.
 
 /**
  * @param {{ client?: { publish: Function, subscribe: Function, whenConnected: Function }, getApiBaseUrl: () => string, getAuthToken?: () => string, getStockSessionId?: () => string, endpoints?: { requests?: object, connections?: object } }} serverInput
- *   `client` defaults to the event-mesh/mesh singleton. `getStockSessionId` is accepted so callers
- *   match main; it is unused here because the gateway assigns the stock watch streamId.
+ *   `client` defaults to the event-mesh/mesh singleton. `getApiBaseUrl` and `getStockSessionId`
+ *   are accepted so callers match main; they are unused here (the gateway assigns the stock watch
+ *   streamId). `getAuthToken` only decides whether a signed-in-only request is sent at all.
  * @returns {{ publish: Function, subscribe: Function, request: Function, whenConnected: Function }}
  */
 function createServerEvents({
@@ -62,19 +64,27 @@ function createServerEvents({
    *
    * @param {{ topic: string, event: string, payload?: object }} message
    * @returns {Promise<{ ok: boolean, code?: string, status?: number }>}
-   * @sideEffects Publishes a gateway command or performs an HTTP read.
+   * @sideEffects Publishes a gateway command.
    */
   async function request(message) {
     const descriptor = requests[`${message.topic}:${message.event}`];
-    if (!descriptor) {
+    if (!descriptor || !descriptor.publishTopic) {
       return { ok: false, code: "request-failed" };
     }
     const payload = message.payload || {};
+    if (descriptor.rejectWithoutAuth && !(payload.authToken || getAuthToken())) {
+      return descriptor.missingAuthResult;
+    }
+    const earlyResult = descriptor.resultWithoutRequest?.(payload);
+    if (earlyResult) {
+      return earlyResult;
+    }
     try {
-      if (descriptor.publishTopic) {
-        return await runGatewayCommand(descriptor, payload);
+      const outcome = await requestReply({ client, command: descriptor, payload });
+      if (outcome.ok && descriptor.afterAccept) {
+        await descriptor.afterAccept(outcome, payload);
       }
-      return await runHttpRead(descriptor, payload);
+      return outcome;
     } catch (error) {
       console.warn("createServerEvents request - error");
       console.warn(error);
@@ -83,37 +93,6 @@ function createServerEvents({
       }
       return { ok: false, code: "network-error" };
     }
-  }
-
-  async function runGatewayCommand(descriptor, payload) {
-    const outcome = await requestReply({ client, command: descriptor, payload });
-    if (outcome.ok && descriptor.afterAccept) {
-      await descriptor.afterAccept(outcome, payload, {
-        apiBaseUrl: getApiBaseUrl(),
-        authToken: getAuthToken() || "",
-      });
-    }
-    return outcome;
-  }
-
-  async function runHttpRead(descriptor, payload) {
-    const authToken = payload.authToken || getAuthToken() || "";
-    if (descriptor.rejectWithoutAuth && !authToken) {
-      return descriptor.missingAuthResult;
-    }
-    const earlyResult = descriptor.resultWithoutRequest?.(payload);
-    if (earlyResult) {
-      return earlyResult;
-    }
-    const requestInit = {
-      method: descriptor.method,
-      headers: descriptor.headers(authToken, payload),
-    };
-    if (descriptor.body) {
-      requestInit.body = JSON.stringify(descriptor.body(payload));
-    }
-    const response = await fetch(`${getApiBaseUrl()}${descriptor.path(payload)}`, requestInit);
-    return descriptor.parse(response);
   }
 
   /**

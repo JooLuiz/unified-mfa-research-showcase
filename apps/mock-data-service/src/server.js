@@ -43,6 +43,7 @@ const { registerPostLikeHandler } = require("./inbound/postLikeHandler");
 const { registerStockHandler } = require("./inbound/stockHandler");
 const { registerIframeBridgeHandler } = require("./inbound/iframeBridgeHandler");
 const { registerNotificationInboxHandler } = require("./inbound/notificationInboxHandler");
+const { registerServerRequestHandler } = require("./inbound/serverRequestHandler");
 const { createNotificationInboxRouter } = require("./routes/notificationInboxRoutes");
 
 const app = express();
@@ -131,6 +132,12 @@ async function configureAndStartEventGateway() {
   await registerStockHandler(jsonStore, stockEventStream);
   await registerIframeBridgeHandler();
   await registerNotificationInboxHandler(jsonStore, notificationInboxEventStream);
+  await registerServerRequestHandler(jsonStore, {
+    admin: adminEventStream,
+    communityPosts: communityPostEventStream,
+    notificationInbox: notificationInboxEventStream,
+    session: sessionEventStream,
+  });
   return gateway;
 }
 

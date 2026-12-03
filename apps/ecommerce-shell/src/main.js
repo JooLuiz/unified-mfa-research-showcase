@@ -6,7 +6,7 @@ import {
   readStoredAuth,
   clearAuthSession,
   refreshCurrentUserFromApi,
-  fetchStoredConnectionTicket,
+  createTicketedSessionHooks,
 } from "./utils/authActions";
 
 import loadRemoteModules from "./utils/loadRemoteModules";
@@ -153,10 +153,11 @@ const shellEventHandlers = {
   },
 };
 
+const sessionHooks = createTicketedSessionHooks(appState, () => authSession);
 const authSession = createAuthSessionLifecycle(
-  createShellSessionChannel({ getConnectionTicket: fetchStoredConnectionTicket }),
+  createShellSessionChannel(),
   {
-    isAuthenticated: () => Boolean(appState.authToken),
+    isAuthenticated: sessionHooks.isAuthenticated,
     attachListeners: () => {
       ensureNotificationDisplayListeners();
       ensureShellEventListeners(shellEventHandlers);
@@ -189,8 +190,11 @@ const authSession = createAuthSessionLifecycle(
     // covers initial bootstrap and the post-logout downgrade; it does not cover an in-place
     // WebSocket reconnect on an already-guest tab, since event-mesh's public client API does not
     // expose a reconnect callback to hook into.
+    // A stored session opens from this guest connection first; its holds are server-side.
     onGuestReady: () => {
-      startStockGating(appState);
+      if (!sessionHooks.openStoredSession()) {
+        startStockGating(appState);
+      }
     },
   },
 );

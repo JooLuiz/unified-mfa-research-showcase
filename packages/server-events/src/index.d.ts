@@ -43,6 +43,25 @@ export declare function createServerEvents(input: {
   };
 }): ServerEventTransport;
 
+export declare function closeServerConnection(client: { close(): void }): void;
+
+export type ConnectionTickets = {
+  remember(outcome: { ok: boolean; ticket?: string } | null | undefined): void;
+  canOpenTicketedConnection(): boolean;
+  takeForConnection(): Promise<string>;
+  openStoredSession(
+    authToken: string,
+    settle: (outcome: { ok: boolean; code?: string }) => void,
+  ): Promise<void>;
+  whenSessionSettled(): Promise<void>;
+  markDisconnected(): void;
+  onTicketMissing(listener: () => void): void;
+};
+
+export declare function createConnectionTickets(input: {
+  requestTicket(message: ServerEventMessage): Promise<{ ok: boolean; ticket?: string; code?: string }>;
+}): ConnectionTickets;
+
 export declare function composeShellEvents(input: {
   serverEvents: ServerEventTransport;
 }): ServerEventTransport;

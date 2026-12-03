@@ -16,16 +16,16 @@ const EXPORT_FAILED_EVENT = "failed";
  * Replies to the requesting client with a successful export completion event.
  *
  * @param {import("event-mesh/gateway").GatewayIncomingMessageWithClientId} incomingMessage - Authenticated export request message.
- * @param {{ requestId: string, jobId: string, kind: "orders" | "posts" }} exportJob - Command request id, export job id, and kind.
+ * @param {{ requestId: string, jobId: string, kind: "orders" | "posts", csvText: string | null }} exportJob - Command request id, export job id, kind, and the finished CSV the browser saves.
  * @returns {Promise<void>}
  * @sideEffects Sends a targeted reply through the event-mesh gateway.
  */
-async function replyExportCompleted(incomingMessage, { requestId, jobId, kind }) {
+async function replyExportCompleted(incomingMessage, { requestId, jobId, kind, csvText }) {
   const gatewayModule = await import("event-mesh/gateway");
   gatewayModule.default.reply(incomingMessage, {
     topic: EXPORT_TOPIC,
     event: EXPORT_COMPLETED_EVENT,
-    payload: { requestId, jobId, kind },
+    payload: { requestId, jobId, kind, csvText },
   });
 }
 

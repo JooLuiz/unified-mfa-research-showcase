@@ -8,56 +8,29 @@
 
 import { createResourceRead } from "./createResourceRead.js";
 
-/**
- * @param {string} id
- * @returns {string}
- */
-function segment(id) {
-  return encodeURIComponent(id || "");
-}
-
 const catalogReadEndpoints = {
   "catalog:products-list": createResourceRead({
+    request: "catalog:products-list",
     key: "products",
-    path(payload) {
-      return payload.query ? `/products?${payload.query}` : "/products";
-    },
+    fields: ["query"],
   }),
   "catalog:product-get": createResourceRead({
+    request: "catalog:product-get",
     key: "product",
-    path(payload) {
-      return `/products/${segment(payload.productId)}`;
-    },
+    fields: ["productId"],
   }),
-  "catalog:categories-list": createResourceRead({
-    key: "categories",
-    path() {
-      return "/categories";
-    },
-  }),
-  "catalog:showcases-list": createResourceRead({
-    key: "showcases",
-    path() {
-      return "/showcases";
-    },
-  }),
+  "catalog:categories-list": createResourceRead({ request: "catalog:categories-list", key: "categories" }),
+  "catalog:showcases-list": createResourceRead({ request: "catalog:showcases-list", key: "showcases" }),
   "catalog:showcase-get": createResourceRead({
+    request: "catalog:showcase-get",
     key: "showcase",
-    path(payload) {
-      return `/showcases/${segment(payload.showcaseId)}`;
-    },
+    fields: ["showcaseId"],
   }),
-  "catalog:banners-list": createResourceRead({
-    key: "banners",
-    path() {
-      return "/banners";
-    },
-  }),
+  "catalog:banners-list": createResourceRead({ request: "catalog:banners-list", key: "banners" }),
   "catalog:banner-get": createResourceRead({
+    request: "catalog:banner-get",
     key: "banner",
-    path(payload) {
-      return `/banners/${segment(payload.bannerId)}`;
-    },
+    fields: ["bannerId"],
   }),
 };
 

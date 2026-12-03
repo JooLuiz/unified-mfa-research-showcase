@@ -10,7 +10,7 @@
  *   On main the same use case is called from src/routes/exportRoutes.js.
  */
 
-const { createExportJob } = require("../domain/exportJobs");
+const { createExportJob, getCompletedExportForUser } = require("../domain/exportJobs");
 const {
   EXPORT_KINDS,
   INVALID_EXPORT_REQUEST_CODE,
@@ -65,12 +65,15 @@ async function registerExportRequestHandler(jsonStore) {
         jsonStore,
         exportJob,
         user,
-        onCompleted: () =>
-          replyExportCompleted(incomingMessage, {
+        onCompleted: () => {
+          const completedExport = getCompletedExportForUser(exportJob.id, user.id);
+          return replyExportCompleted(incomingMessage, {
             requestId,
             jobId: exportJob.id,
             kind: exportJob.kind,
-          }),
+            csvText: completedExport.ok ? completedExport.result.csvContent : null,
+          });
+        },
         onFailed: (code) =>
           replyExportFailed(incomingMessage, {
             requestId,

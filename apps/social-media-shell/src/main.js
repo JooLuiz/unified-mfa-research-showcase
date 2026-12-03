@@ -16,7 +16,7 @@ import {
   isProtectedRoute,
   rememberPostLoginRedirect,
   refreshCurrentUserFromApi,
-  fetchStoredConnectionTicket,
+  createTicketedSessionHooks,
 } from "./utils/authActions";
 
 import loadMockData from "./utils/loadData";
@@ -192,10 +192,14 @@ const shellEventHandlers = {
   },
 };
 
+const sessionHooks = createTicketedSessionHooks(appState, () => authSession);
 const authSession = createAuthSessionLifecycle(
-  createShellSessionChannel({ getConnectionTicket: fetchStoredConnectionTicket }),
+  createShellSessionChannel(),
   {
-    isAuthenticated: () => Boolean(appState.authToken),
+    isAuthenticated: sessionHooks.isAuthenticated,
+    onGuestReady: () => {
+      sessionHooks.openStoredSession();
+    },
     attachListeners: () => {
       ensureNotificationDisplayListeners();
       ensureShellEventListeners(shellEventHandlers);

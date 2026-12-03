@@ -18,7 +18,12 @@ import {
   createPlpFiltersSnapshot,
 } from "@shared/catalog-events";
 import { createCheckoutEvents } from "@shared/checkout-events";
-import { composeShellEvents, createServerEvents } from "@shared/server-events";
+import {
+  closeServerConnection,
+  composeShellEvents,
+  createConnectionTickets,
+  createServerEvents,
+} from "@shared/server-events";
 import { createShellEvents } from "@shared/shell-events";
 import { MOCK_API_BASE_URL } from "../utils/constants";
 import { CATALOG_FILTERS_CHANGED_EVENT } from "./eventContracts";
@@ -45,7 +50,7 @@ function configureShellMesh(meshOptions) {
  * @sideEffects Closes the shared mesh client and drops its subscriptions.
  */
 function closeShellMesh() {
-  mesh.close();
+  closeServerConnection(mesh);
 }
 
 let readAuthToken = () => "";
@@ -59,6 +64,13 @@ let readAuthToken = () => "";
 function bindShellTransport(readToken) {
   readAuthToken = readToken;
 }
+
+let sendTicketRequest = async () => ({ ok: false, code: "request-failed" });
+
+/** Tickets for this tab's signed-in gateway connection. Ticket requests skip the session wait. */
+const connectionTickets = createConnectionTickets({
+  requestTicket: (message) => sendTicketRequest(message),
+});
 
 /**
  * Builds the ecommerce event interface.
@@ -74,11 +86,16 @@ function createShellTransport({ getAuthToken }) {
     endpoints: createEcommerceEndpoints(),
   });
   const composedEvents = composeShellEvents({ serverEvents });
-  // Mesh-only 401 backstop. A write the gateway does not serve still goes over HTTP; when it
-  // replies "unauthorized", the live session/revoked push may have missed this tab (socket down),
-  // so request a local logout. main has no backstop: its revoke stream is the only path.
+  sendTicketRequest = composedEvents.request;
+  // Mesh-only 401 backstop. When a request replies "unauthorized", the live session/revoked push
+  // may have missed this tab (socket down), so request a local logout. main has no backstop: its
+  // revoke stream is the only path. Requests wait while a stored session opens, so a signed-in
+  // read never goes out on the guest connection, and any reply carrying a connection ticket
+  // (login) is kept for the ticketed connection.
   async function requestWithLogoutBackstop(message) {
+    await connectionTickets.whenSessionSettled();
     const outcome = await composedEvents.request(message);
+    connectionTickets.remember(outcome);
     if (outcome && outcome.ok === false && outcome.code === "unauthorized") {
       publishLogoutRequested();
     }
@@ -183,28 +200,34 @@ const GATEWAY_OPTIONS = { gatewayUrl: "ws://localhost", gatewayPort: 3004 };
 
 /**
  * Returns the session connection steps used by the shell's auth session lifecycle.
- * A guest session opens the gateway WebSocket; a signed-in session opens the WebSocket
- * with a connection ticket. Disconnecting closes the mesh client and drops its subscriptions.
+ * A guest session opens the gateway WebSocket without a ticket (login and stored-session tickets
+ * are requested over it); a signed-in session opens it with the ticket connectionTickets holds.
+ * Disconnecting closes the mesh client and drops its subscriptions.
  *
- * @param {{ getConnectionTicket?: () => Promise<string> }} [options] - Ticket source for signed-in sessions.
  * @returns {{ connectGuest: () => void, connectAuthenticated: () => void, disconnect: () => void }}
  *   Session channel for createAuthSessionLifecycle.
  */
-function createShellSessionChannel({ getConnectionTicket } = {}) {
+function createShellSessionChannel() {
   return {
     connectGuest() {
       configureShellMesh({ ...GATEWAY_OPTIONS, enableWebSocket: true });
     },
     connectAuthenticated() {
-      configureShellMesh({ ...GATEWAY_OPTIONS, enableWebSocket: true, getConnectionTicket });
+      configureShellMesh({
+        ...GATEWAY_OPTIONS,
+        enableWebSocket: true,
+        getConnectionTicket: connectionTickets.takeForConnection,
+      });
     },
     disconnect() {
+      connectionTickets.markDisconnected();
       closeShellMesh();
     },
   };
 }
 
 export {
+  connectionTickets,
   createShellSessionChannel,
   bindShellTransport,
   closeShellMesh,
