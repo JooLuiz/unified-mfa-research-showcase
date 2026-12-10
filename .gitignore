@@ -4,3 +4,5 @@ dist/
 coverage/
 *.log
 apps/**/dist/
+temp/
+test-results/
