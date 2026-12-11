@@ -13,9 +13,10 @@ const { buildPublicUser, buildAuthToken } = require("../domain/auth");
  * Creates the authentication router.
  *
  * @param {{ readJsonFile: (fileName: string) => Promise<any> }} jsonStore - JSON file store bound to the data directory.
+ * @param {{ registerSession: (token: string, userId: string) => void }} sessionRegistry - Records each issued token.
  * @returns {import("express").Router} Router with the login route.
  */
-function createAuthRouter(jsonStore) {
+function createAuthRouter(jsonStore, sessionRegistry) {
   const router = express.Router();
 
   router.post("/auth/login", async (request, response) => {
@@ -34,8 +35,10 @@ function createAuthRouter(jsonStore) {
         return;
       }
 
+      const token = buildAuthToken(matchingUser);
+      sessionRegistry.registerSession(token, matchingUser.id);
       response.json({
-        token: buildAuthToken(matchingUser),
+        token,
         user: buildPublicUser(matchingUser),
       });
     } catch (error) {

@@ -19,11 +19,16 @@ const { createFaqRouter } = require("./routes/faqRoutes");
 const { createOrderRouter } = require("./routes/orderRoutes");
 const { createExportRouter } = require("./routes/exportRoutes");
 const { createAdminRouter } = require("./routes/adminRoutes");
+const { createEventRouter } = require("./routes/eventRoutes");
+const { createSessionRegistry } = require("./infrastructure/sessionRegistry");
+const { createEventHub } = require("./infrastructure/eventHub");
 
 const app = express();
 const port = process.env.PORT || 4000;
 const dataDirectory = path.resolve(__dirname, "../data");
 const jsonStore = createJsonStore(dataDirectory);
+const sessionRegistry = createSessionRegistry();
+const eventHub = createEventHub();
 
 app.use(cors());
 app.use(express.json());
@@ -33,7 +38,8 @@ app.get("/health", (_request, response) => {
 });
 
 app.use("/api", createCatalogRouter(jsonStore));
-app.use("/api", createAuthRouter(jsonStore));
+app.use("/api", createAuthRouter(jsonStore, sessionRegistry));
+app.use("/api", createEventRouter({ jsonStore, sessionRegistry, eventHub }));
 app.use("/api", createUserRouter(jsonStore));
 app.use("/api", createPostRouter(jsonStore));
 app.use("/api", createFaqRouter(jsonStore));

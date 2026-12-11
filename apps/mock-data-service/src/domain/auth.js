@@ -42,6 +42,29 @@ function buildAuthToken(userRecord) {
  * @returns {string | null} User id, or null when the header is missing or malformed.
  */
 function extractUserIdFromToken(authorizationHeader) {
+  const tokenSegments = splitTokenSegments(authorizationHeader);
+  return tokenSegments ? tokenSegments[1] || null : null;
+}
+
+/**
+ * Extracts the issue timestamp from a mock token or Bearer header.
+ *
+ * @param {string | undefined} authorizationHeader - Raw token or Authorization header value.
+ * @returns {number | null} Milliseconds since epoch, or null when missing or malformed.
+ */
+function extractTokenIssuedAt(authorizationHeader) {
+  const tokenSegments = splitTokenSegments(authorizationHeader);
+  const issuedAt = Number(tokenSegments?.[2]);
+  return Number.isFinite(issuedAt) ? issuedAt : null;
+}
+
+/**
+ * Splits a mock token (with or without the Bearer prefix) into its segments.
+ *
+ * @param {string | undefined} authorizationHeader - Raw token or Authorization header value.
+ * @returns {string[] | null} Token segments, or null when the token is not a mock token.
+ */
+function splitTokenSegments(authorizationHeader) {
   if (!authorizationHeader || typeof authorizationHeader !== "string") {
     return null;
   }
@@ -53,7 +76,7 @@ function extractUserIdFromToken(authorizationHeader) {
   if (tokenSegments.length < 2 || tokenSegments[0] !== "mock-token") {
     return null;
   }
-  return tokenSegments[1] || null;
+  return tokenSegments;
 }
 
 /**
@@ -66,4 +89,10 @@ function isAdminUser(userRecord) {
   return userRecord?.role === "admin";
 }
 
-module.exports = { buildPublicUser, buildAuthToken, extractUserIdFromToken, isAdminUser };
+module.exports = {
+  buildPublicUser,
+  buildAuthToken,
+  extractUserIdFromToken,
+  extractTokenIssuedAt,
+  isAdminUser,
+};
