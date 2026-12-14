@@ -14,13 +14,16 @@ import { OrderDetailsComponent } from "./OrderDetailsView";
  * Mounts the order details view into a host container.
  *
  * @param {HTMLElement} containerElement - Host-owned mount element.
- * @param {{ order?: object, apiBaseUrl?: string }} props - Optional pre-loaded order and mock API base URL.
+ * @param {{ order?: object, apiBaseUrl?: string, orderId?: string, authToken?: string, viewerRole?: "customer"|"admin" }} props - Mount props.
  * @returns {() => void} Cleanup that unmounts the Vue app.
  */
 export function mountOrderDetails(containerElement, props) {
   const orderDetailsApp = createApp(OrderDetailsComponent, {
     order: props.order,
     apiBaseUrl: props.apiBaseUrl,
+    orderId: props.orderId,
+    authToken: props.authToken,
+    viewerRole: props.viewerRole,
   });
   orderDetailsApp.mount(containerElement);
 

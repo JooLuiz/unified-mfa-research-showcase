@@ -137,20 +137,41 @@ function createStockLedger(initialStock) {
    * Removes ordered units from stock and clears the owner's reservations.
    *
    * @param {string} owner - Owner placing the order.
-   * @param {{ productId: string, quantity: number }[]} items - Ordered items.
-   * @throws {Error} INSUFFICIENT_STOCK when any item cannot be covered; nothing changes then.
+   * @param {{ productId: string, quantity: number }[]} items - Ordered items; lines of the same product are added up.
+   * @throws {Error} INSUFFICIENT_STOCK when any product cannot be covered; nothing changes then.
+   * @throws {Error} When a quantity is not a positive integer; nothing changes then.
    */
   function commitOrder(owner, items) {
+    const quantityByProduct = new Map();
     for (const item of items) {
-      const limit = available(item.productId) + reservedBy(owner, item.productId);
-      if (Number(item.quantity) > limit) {
-        throw insufficientStockError(item.productId, limit);
+      const quantity = item.quantity;
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        throw new Error(`Invalid quantity for ${item.productId}`);
+      }
+      quantityByProduct.set(item.productId, (quantityByProduct.get(item.productId) || 0) + quantity);
+    }
+    for (const [productId, quantity] of quantityByProduct) {
+      const limit = available(productId) + reservedBy(owner, productId);
+      if (quantity > limit) {
+        throw insufficientStockError(productId, limit);
       }
     }
-    for (const item of items) {
-      onHand.set(item.productId, (onHand.get(item.productId) || 0) - Number(item.quantity));
+    for (const [productId, quantity] of quantityByProduct) {
+      onHand.set(productId, (onHand.get(productId) || 0) - quantity);
     }
     reservationsByOwner.delete(owner);
+  }
+
+  /**
+   * Puts units back on hand (cancelled order or an order that failed to save).
+   *
+   * @param {{ productId: string, quantity: number }[]} items - Items whose units return.
+   */
+  function restock(items) {
+    for (const item of items) {
+      const quantity = Math.max(Math.floor(Number(item.quantity) || 0), 0);
+      onHand.set(item.productId, (onHand.get(item.productId) || 0) + quantity);
+    }
   }
 
   /**
@@ -169,6 +190,7 @@ function createStockLedger(initialStock) {
     restoreReservations,
     transferReservations,
     commitOrder,
+    restock,
     snapshot,
   };
 }

@@ -20,6 +20,8 @@ import {
   renderOrdersPage,
   renderPostsPage,
   renderAccountPage,
+  readAdminOrderId,
+  renderOrderDetailsPage,
 } from "./utils/renderActions";
 
 const appState = {
@@ -110,6 +112,17 @@ async function renderApp() {
 
   if (pathName === "/orders") {
     await renderOrdersPage(appState, layoutMounts.pageMount);
+    return;
+  }
+
+  const adminOrderId = readAdminOrderId(pathName);
+  if (adminOrderId) {
+    await renderOrderDetailsPage(
+      appState,
+      layoutMounts.pageMount,
+      adminOrderId,
+      activeCleanupFunctions,
+    );
     return;
   }
 

@@ -8,6 +8,7 @@
 
 const express = require("express");
 const { buildPublicUser, extractUserIdFromToken, isAdminUser } = require("../domain/auth");
+const { readOrderStatus } = require("../domain/orderStatus");
 
 /**
  * Creates the admin router.
@@ -64,6 +65,7 @@ function createAdminRouter(jsonStore) {
       const ordersWithCustomer = ordersData
         .map((orderRecord) => ({
           ...orderRecord,
+          status: readOrderStatus(orderRecord),
           customer: usersById[orderRecord.userId] || null,
         }))
         .sort((firstOrder, secondOrder) =>

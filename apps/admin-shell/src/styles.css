@@ -183,3 +183,13 @@ react-header-mfe {
     grid-template-columns: 1fr;
   }
 }
+
+.admin-row-link {
+  cursor: pointer;
+}
+
+.admin-row-link:hover,
+.admin-row-link:focus {
+  background: #f2f2f2;
+  outline: none;
+}

@@ -67,3 +67,30 @@ test("restoreReservations holds only what still fits", () => {
     { productId: "p-2", quantity: 2 },
   ]);
 });
+
+test("commitOrder adds up repeated products before checking stock", () => {
+  const ledger = createStockLedger({ "p-03": 2 });
+  assert.throws(
+    () =>
+      ledger.commitOrder("u-01", [
+        { productId: "p-03", quantity: 2 },
+        { productId: "p-03", quantity: 2 },
+      ]),
+    (error) => error.code === INSUFFICIENT_STOCK && error.available === 2,
+  );
+  assert.deepEqual(ledger.snapshot(), { "p-03": 2 });
+});
+
+test("commitOrder rejects negative and non-numeric quantities", () => {
+  const ledger = createStockLedger({ "p-03": 2 });
+  assert.throws(() => ledger.commitOrder("u-01", [{ productId: "p-03", quantity: -50 }]));
+  assert.throws(() => ledger.commitOrder("u-01", [{ productId: "p-03", quantity: "abc" }]));
+  assert.deepEqual(ledger.snapshot(), { "p-03": 2 });
+});
+
+test("restock puts units back on hand", () => {
+  const ledger = createStockLedger({ "p-01": 4 });
+  ledger.commitOrder("u-01", [{ productId: "p-01", quantity: 3 }]);
+  ledger.restock([{ productId: "p-01", quantity: 3 }]);
+  assert.equal(ledger.available("p-01"), 4);
+});

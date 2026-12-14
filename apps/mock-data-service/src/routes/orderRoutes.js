@@ -1,17 +1,37 @@
 /**
  * Serves order routes for the mock data service.
  * Role: Handles POST /orders, GET /orders, and GET /orders/:orderId, mounted at /api.
- * Not in this file: Token helpers (src/domain/auth.js) or id generation (src/domain/identifiers.js).
+ * Not in this file: Status changes (src/routes/orderStatusRoutes.js), token helpers (src/domain/auth.js) or id generation (src/domain/identifiers.js).
  * Key dependencies: orders.json and users.json via the JSON store.
  * See also: src/server.js.
  */
 
 const express = require("express");
-const { extractUserIdFromToken } = require("../domain/auth");
+const { extractUserIdFromToken, isAdminUser } = require("../domain/auth");
 const { generateIdentifier } = require("../domain/identifiers");
 const { INSUFFICIENT_STOCK } = require("../domain/stockLedger");
+const { DEFAULT_ORDER_STATUS, normalizeOrderItems, readOrderStatus } = require("../domain/orderStatus");
 const { publishStockChanges } = require("./stockRoutes");
 const { clearSavedCart } = require("./cartRoutes");
+
+/**
+ * Puts back the units of an order that could not be saved and re-holds the saved cart.
+ *
+ * @param {object} jsonStore - JSON file store.
+ * @param {object} stockLedger - Stock ledger.
+ * @param {string} userId - Owner of the order.
+ * @param {{ productId: string, quantity: number }[]} stockItems - Units removed by commitOrder.
+ * @returns {Promise<void>}
+ */
+async function undoCommittedOrder(jsonStore, stockLedger, userId, stockItems) {
+  stockLedger.restock(stockItems);
+  try {
+    const carts = await jsonStore.readJsonFileWithDefault("carts.json", {});
+    stockLedger.restoreReservations(userId, carts[userId]?.items);
+  } catch (error) {
+    console.warn("undoCommittedOrder - could not restore cart reservations", error);
+  }
+}
 
 /**
  * Creates the order router.
@@ -42,13 +62,16 @@ function createOrderRouter(jsonStore, { stockLedger, eventHub }) {
 
       const orderPayload = request.body || {};
       const orderItems = Array.isArray(orderPayload.items) ? orderPayload.items : [];
-      if (orderItems.length === 0) {
-        response.status(400).json({ message: "An order must include at least one item" });
+      const stockItems = normalizeOrderItems(orderItems);
+      if (!stockItems) {
+        response.status(400).json({
+          message: "An order needs at least one item, each with a productId and a whole quantity of 1 or more",
+        });
         return;
       }
 
       try {
-        stockLedger.commitOrder(matchingUser.id, orderItems);
+        stockLedger.commitOrder(matchingUser.id, stockItems);
       } catch (error) {
         if (error.code === INSUFFICIENT_STOCK) {
           response.status(409).json({
@@ -60,9 +83,6 @@ function createOrderRouter(jsonStore, { stockLedger, eventHub }) {
         }
         throw error;
       }
-      await jsonStore.writeJsonFile("stock.json", stockLedger.snapshot());
-      publishStockChanges(eventHub, stockLedger, orderItems.map((item) => item.productId));
-      await clearSavedCart(jsonStore, matchingUser.id);
 
       const newOrder = {
         id: generateIdentifier("order"),
@@ -73,12 +93,22 @@ function createOrderRouter(jsonStore, { stockLedger, eventHub }) {
         totalAmount: Number(orderPayload.totalAmount) || 0,
         appliedCoupon: orderPayload.appliedCoupon || null,
         shippingAddress: orderPayload.shippingAddress || matchingUser.address || null,
+        status: DEFAULT_ORDER_STATUS,
         placedAt: new Date().toISOString(),
       };
 
-      const ordersData = await jsonStore.readJsonFileWithDefault("orders.json", []);
-      ordersData.push(newOrder);
-      await jsonStore.writeJsonFile("orders.json", ordersData);
+      try {
+        const ordersData = await jsonStore.readJsonFileWithDefault("orders.json", []);
+        ordersData.push(newOrder);
+        await jsonStore.writeJsonFile("orders.json", ordersData);
+      } catch (error) {
+        await undoCommittedOrder(jsonStore, stockLedger, matchingUser.id, stockItems);
+        throw error;
+      }
+
+      await jsonStore.writeJsonFile("stock.json", stockLedger.snapshot());
+      publishStockChanges(eventHub, stockLedger, stockItems.map((item) => item.productId));
+      await clearSavedCart(jsonStore, matchingUser.id);
 
       response.status(201).json(newOrder);
     } catch (error) {
@@ -98,7 +128,9 @@ function createOrderRouter(jsonStore, { stockLedger, eventHub }) {
       }
 
       const ordersData = await jsonStore.readJsonFileWithDefault("orders.json", []);
-      const userOrders = ordersData.filter((order) => order.userId === userIdFromToken);
+      const userOrders = ordersData
+        .filter((order) => order.userId === userIdFromToken)
+        .map((order) => ({ ...order, status: readOrderStatus(order) }));
       response.json({
         total: userOrders.length,
         items: userOrders,
@@ -130,11 +162,15 @@ function createOrderRouter(jsonStore, { stockLedger, eventHub }) {
       }
 
       if (matchingOrder.userId !== userIdFromToken) {
-        response.status(403).json({ message: "Not allowed to access this order" });
-        return;
+        const usersData = await jsonStore.readJsonFile("users.json");
+        const requester = usersData.find((userRecord) => userRecord.id === userIdFromToken);
+        if (!isAdminUser(requester)) {
+          response.status(403).json({ message: "Not allowed to access this order" });
+          return;
+        }
       }
 
-      response.json(matchingOrder);
+      response.json({ ...matchingOrder, status: readOrderStatus(matchingOrder) });
     } catch (error) {
       response.status(500).json({
         message: "Unable to load order",

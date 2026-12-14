@@ -1,7 +1,7 @@
 /**
  * Renders the all-orders table route for the admin shell.
- * Role: Loads every order via the admin API and renders a read-only table.
- * Not in this file: Auth guard (main.js) or order mutations.
+ * Role: Loads every order via the admin API and renders a table whose rows open the order.
+ * Not in this file: Auth guard (main.js) or order status changes (order-details MFE).
  * Key dependencies: src/utils/fetchJson.js; src/notifications/notificationBus.js.
  * See also: src/utils/renderActions.js (public barrel).
  */
@@ -9,6 +9,7 @@
 import fetchJson from "../utils/fetchJson";
 import { MOCK_API_BASE_URL } from "../utils/constants";
 import { notify } from "../notifications/notificationBus";
+import { navigate } from "../utils/navigate";
 
 function formatCurrency(value) {
   return new Intl.NumberFormat("en-US", {
@@ -22,6 +23,38 @@ function formatDate(isoDate) {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(isoDate));
+}
+
+const STATUS_LABELS = {
+  placed: "Placed",
+  "cancellation-requested": "Cancellation requested",
+  shipped: "Shipped",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+};
+
+function escapeAttribute(value) {
+  return String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+}
+
+/**
+ * Opens the order details page when a row is clicked or activated with Enter.
+ *
+ * @param {HTMLElement} tableMount - Element holding the orders table.
+ */
+function bindOrderRowNavigation(tableMount) {
+  const openRow = (target) => {
+    const row = target.closest("tr[data-order-id]");
+    if (row) {
+      navigate(`/orders/${encodeURIComponent(row.dataset.orderId)}`);
+    }
+  };
+  tableMount.addEventListener("click", (event) => openRow(event.target));
+  tableMount.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      openRow(event.target);
+    }
+  });
 }
 
 /**
@@ -73,10 +106,11 @@ async function renderOrdersPage(appState, pageMount) {
           0,
         );
         return `
-          <tr>
+          <tr class="admin-row-link" data-order-id="${escapeAttribute(orderRecord.id)}" tabindex="0">
             <td>${orderRecord.id}</td>
             <td>${customerName}</td>
             <td>${formatDate(orderRecord.placedAt)}</td>
+            <td>${STATUS_LABELS[orderRecord.status] || STATUS_LABELS.placed}</td>
             <td>${itemCount}</td>
             <td class="admin-cell-number">${formatCurrency(
               getOrderTotalAmount(orderRecord),
@@ -93,6 +127,7 @@ async function renderOrdersPage(appState, pageMount) {
             <th>Order</th>
             <th>Customer</th>
             <th>Placed At</th>
+            <th>Status</th>
             <th>Items</th>
             <th>Total</th>
           </tr>
@@ -100,6 +135,7 @@ async function renderOrdersPage(appState, pageMount) {
         <tbody>${tableRows}</tbody>
       </table>
     `;
+    bindOrderRowNavigation(tableMount);
   } catch (error) {
     tableMount.innerHTML = `<p class="admin-error">Unable to load orders.</p>`;
     notify({

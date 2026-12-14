@@ -17,6 +17,7 @@ const { createUserRouter } = require("./routes/userRoutes");
 const { createPostRouter } = require("./routes/postRoutes");
 const { createFaqRouter } = require("./routes/faqRoutes");
 const { createOrderRouter } = require("./routes/orderRoutes");
+const { createOrderStatusRouter } = require("./routes/orderStatusRoutes");
 const { createExportRouter } = require("./routes/exportRoutes");
 const { createAdminRouter } = require("./routes/adminRoutes");
 const { createEventRouter } = require("./routes/eventRoutes");
@@ -51,6 +52,7 @@ app.use("/api", createUserRouter(jsonStore));
 app.use("/api", createPostRouter(jsonStore));
 app.use("/api", createFaqRouter(jsonStore));
 app.use("/api", createOrderRouter(jsonStore, { stockLedger, eventHub }));
+app.use("/api", createOrderStatusRouter({ jsonStore, stockLedger, eventHub }));
 app.use("/api", createExportRouter(jsonStore));
 app.use("/api", createAdminRouter(jsonStore));
 

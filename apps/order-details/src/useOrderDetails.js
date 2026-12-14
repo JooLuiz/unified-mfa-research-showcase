@@ -1,24 +1,14 @@
 /**
  * Order loading composable for the order details MFE.
- * Role: Owns order-id parsing from the URL, auth token lookup, and the abort-aware order request lifecycle.
+ * Role: Owns order-id resolution (prop, then URL) and the abort-aware order request lifecycle.
  * Not in this file: Rendering (src/OrderDetailsView.js) or formatting (src/order-details-utils.js).
- * Key dependencies: Mock data service GET /orders/:orderId; ecommerce-shell localStorage auth token.
+ * Key dependencies: Mock data service GET /orders/:orderId; auth token passed by the host shell.
  * See also: src/OrderDetailsView.js.
  */
 
 import { onMounted, onUnmounted, ref, watch } from "vue";
 
-const AUTH_TOKEN_STORAGE_KEY = "ecommerce-shell:auth-token";
 const ORDER_DETAILS_ROUTE_PREFIX = "/order-details/";
-
-function readAuthTokenFromLocalStorage() {
-  try {
-    const storedToken = localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
-    return typeof storedToken === "string" ? storedToken : "";
-  } catch {
-    return "";
-  }
-}
 
 function readOrderIdFromPathname() {
   const pathName = window.location.pathname || "";
@@ -58,8 +48,8 @@ async function fetchOrderById(apiBaseUrl, orderId, authToken, signal) {
 /**
  * Loads the order from props or the mock API and exposes the request state.
  *
- * @param {{ order: object | null, apiBaseUrl: string }} props - Component props.
- * @returns {{ orderData: import("vue").Ref<object | null>, isLoading: import("vue").Ref<boolean>, loadError: import("vue").Ref<Error | null>, isMissingOrderId: import("vue").Ref<boolean> }} Reactive order state.
+ * @param {{ order: object | null, apiBaseUrl: string, orderId: string, authToken: string }} props - Component props.
+ * @returns {{ orderData: import("vue").Ref<object | null>, isLoading: import("vue").Ref<boolean>, loadError: import("vue").Ref<Error | null>, isMissingOrderId: import("vue").Ref<boolean>, reloadOrder: () => Promise<void> }} Reactive order state.
  * @sideEffects Performs an HTTP request on mount and prop changes, aborted on unmount or reload.
  */
 function useOrderDetails(props) {
@@ -83,7 +73,7 @@ function useOrderDetails(props) {
       return;
     }
 
-    const orderId = readOrderIdFromPathname();
+    const orderId = props.orderId || readOrderIdFromPathname();
     if (!orderId) {
       isMissingOrderId.value = true;
       orderData.value = null;
@@ -103,11 +93,10 @@ function useOrderDetails(props) {
     isMissingOrderId.value = false;
 
     try {
-      const authToken = readAuthTokenFromLocalStorage();
       const fetchedOrder = await fetchOrderById(
         props.apiBaseUrl,
-        orderId,
-        authToken,
+        encodeURIComponent(orderId),
+        props.authToken,
         abortController.signal,
       );
       if (!abortController.signal.aborted) {
@@ -140,13 +129,13 @@ function useOrderDetails(props) {
   });
 
   watch(
-    () => [props.order, props.apiBaseUrl],
+    () => [props.order, props.apiBaseUrl, props.orderId, props.authToken],
     () => {
       loadOrder();
     },
   );
 
-  return { orderData, isLoading, loadError, isMissingOrderId };
+  return { orderData, isLoading, loadError, isMissingOrderId, reloadOrder: loadOrder };
 }
 
 export { useOrderDetails };

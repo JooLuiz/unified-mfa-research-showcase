@@ -49,6 +49,8 @@ async function renderOrderDetailsPage(appState, pageMount, modules, activeCleanu
   activeCleanupFunctions.push(
     modules.mountOrderDetails(orderDetailsMount, {
       apiBaseUrl: MOCK_API_BASE_URL,
+      authToken: appState.authToken,
+      viewerRole: "customer",
     }),
   );
 }
