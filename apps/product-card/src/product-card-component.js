@@ -1,4 +1,5 @@
 import { h, onMounted, onUnmounted, ref, watch } from "vue";
+import { useProductStock } from "./useProductStock";
 
 const normalizeQuantity = (nextQuantity) => {
   const parsedQuantity = Number(nextQuantity);
@@ -57,6 +58,13 @@ export const ProductCardComponent = {
     const isLoading = ref(false);
     const loadError = ref(null);
     let activeAbortController = null;
+    const { available, isOutOfStock } = useProductStock(
+      () => productData.value?.id || props.productId || null,
+      () => props.apiBaseUrl,
+      quantityValue,
+    );
+    const clampToStock = (nextQuantity) =>
+      available.value > 0 ? Math.min(nextQuantity, available.value) : nextQuantity;
 
     const loadProduct = async () => {
       if (props.product) {
@@ -128,12 +136,12 @@ export const ProductCardComponent = {
     };
 
     const increaseQuantity = () => {
-      quantityValue.value += 1;
+      quantityValue.value = clampToStock(quantityValue.value + 1);
     };
 
     const handleQuantityChange = (changeEvent) => {
       const targetInput = changeEvent.target;
-      const nextQuantity = normalizeQuantity(Number(targetInput?.value));
+      const nextQuantity = clampToStock(normalizeQuantity(Number(targetInput?.value)));
       quantityValue.value = nextQuantity;
       if (targetInput) {
         targetInput.value = String(nextQuantity);
@@ -150,7 +158,7 @@ export const ProductCardComponent = {
 
     const handleActionClick = () => {
       const currentProduct = productData.value;
-      if (!currentProduct || typeof props.onAddToCart !== "function") {
+      if (!currentProduct || isOutOfStock.value || typeof props.onAddToCart !== "function") {
         return;
       }
       props.onAddToCart({
@@ -174,6 +182,7 @@ export const ProductCardComponent = {
           class: "quantity-value-input",
           type: "number",
           min: "1",
+          max: available.value ?? undefined,
           value: quantityValue.value,
           onChange: handleQuantityChange,
         }),
@@ -226,9 +235,10 @@ export const ProductCardComponent = {
               {
                 class: "button-like add-cart-button",
                 type: "button",
+                disabled: isOutOfStock.value,
                 onClick: handleActionClick,
               },
-              props.actionLabel,
+              isOutOfStock.value ? "Out of stock" : props.actionLabel,
             ),
           ]),
         ]);
@@ -243,15 +253,16 @@ export const ProductCardComponent = {
         }),
         h("strong", { class: "product-name" }, currentProduct.name),
         h("span", `$${Number(currentProduct.price).toFixed(2)}`),
-        props.hideQuantity ? null : renderQuantityControls(),
+        props.hideQuantity || isOutOfStock.value ? null : renderQuantityControls(),
         h(
           "button",
           {
             class: "button-like add-cart-button",
             type: "button",
+            disabled: isOutOfStock.value,
             onClick: handleActionClick,
           },
-          props.actionLabel,
+          isOutOfStock.value ? "Out of stock" : props.actionLabel,
         ),
       ]);
     };

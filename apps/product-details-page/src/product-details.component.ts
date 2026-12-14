@@ -33,6 +33,8 @@ import {
   ProductRequestTracker,
   readProductIdFromQueryParams,
 } from "./product-loader";
+import { watchProductStock } from "./stock-watcher";
+import { PRODUCT_DETAILS_TEMPLATE } from "./product-details.template";
 
 const normalizeQuantity = (nextQuantity: number): number => {
   const parsedQuantity = Number(nextQuantity);
@@ -46,54 +48,7 @@ const normalizeQuantity = (nextQuantity: number): number => {
   standalone: true,
   selector: "angular-product-details",
   imports: [CommonModule],
-  template: `
-    <ng-container *ngIf="isLoading; else loadedTemplate">
-      <section class="pdp-shell">
-        <p>Loading product details...</p>
-      </section>
-    </ng-container>
-    <ng-template #loadedTemplate>
-      <ng-container *ngIf="product; else productNotFoundTemplate">
-        <section class="pdp-shell">
-          <div>
-            <img [src]="product.image" [alt]="product.name" />
-          </div>
-          <div class="pdp-details-column">
-            <h2>{{ product.name }}</h2>
-            <div>
-              <p>Price: \${{ product.price.toFixed(2) }}</p>
-            </div>
-            <div class="pdp-quantity-shell">
-              <button class="pdp-quantity-control-button" type="button" (click)="decreaseQuantity()">-</button>
-              <input
-                class="pdp-quantity-value-input"
-                type="number"
-                min="1"
-                [value]="quantityValue"
-                (change)="handleQuantityChange($event)"
-              />
-              <button class="pdp-quantity-control-button" type="button" (click)="increaseQuantity()">+</button>
-            </div>
-            <button class="pdp-add-to-cart-button" type="button" (click)="handleAddToCart()">
-              Add to Cart
-            </button>
-          </div>
-        </section>
-        <section #similarProductsMount></section>
-      </ng-container>
-    </ng-template>
-
-    <ng-template #productNotFoundTemplate>
-      <section class="pdp-shell">
-        <p *ngIf="isMissingProductId; else missingProductTemplate">
-          No product id was provided.
-        </p>
-        <ng-template #missingProductTemplate>
-          <p>Product not found.</p>
-        </ng-template>
-      </section>
-    </ng-template>
-  `,
+  template: PRODUCT_DETAILS_TEMPLATE,
 })
 export class ProductDetailsComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() inputProduct: Product | null = null;
@@ -114,6 +69,13 @@ export class ProductDetailsComponent implements AfterViewInit, OnChanges, OnDest
   isMissingProductId = false;
 
   quantityValue = 1;
+  availableStock: number | null = null;
+  private stockProductId: string | null = null;
+  private stopStockWatch?: () => void;
+
+  get isOutOfStock(): boolean {
+    return this.availableStock === 0;
+  }
 
   private hasViewInitialized = false;
 
@@ -139,6 +101,7 @@ export class ProductDetailsComponent implements AfterViewInit, OnChanges, OnDest
   ngOnDestroy(): void {
     this.cleanupSimilarProductsView();
     this.requestTracker.abort();
+    this.stopStockWatch?.();
   }
 
   decreaseQuantity(): void {
@@ -146,19 +109,19 @@ export class ProductDetailsComponent implements AfterViewInit, OnChanges, OnDest
   }
 
   increaseQuantity(): void {
-    this.quantityValue += 1;
+    this.quantityValue = this.clampToStock(this.quantityValue + 1);
   }
 
   handleQuantityChange(event: Event): void {
     const targetInput = event.target as HTMLInputElement | null;
-    this.quantityValue = normalizeQuantity(Number(targetInput?.value));
+    this.quantityValue = this.clampToStock(normalizeQuantity(Number(targetInput?.value)));
     if (targetInput) {
       targetInput.value = String(this.quantityValue);
     }
   }
 
   handleAddToCart(): void {
-    if (!this.product) {
+    if (!this.product || this.isOutOfStock) {
       return;
     }
 
@@ -173,6 +136,7 @@ export class ProductDetailsComponent implements AfterViewInit, OnChanges, OnDest
       this.requestTracker.abort();
       this.requestTracker.reset();
       this.product = this.inputProduct;
+      this.syncStockWatch();
       this.isLoading = false;
       this.isMissingProductId = false;
       if (this.hasViewInitialized) {
@@ -211,6 +175,7 @@ export class ProductDetailsComponent implements AfterViewInit, OnChanges, OnDest
           return;
         }
         this.product = fetchedProduct;
+        this.syncStockWatch();
         this.isLoading = false;
         this.changeDetectorRef.detectChanges();
         if (this.hasViewInitialized) {
@@ -227,6 +192,33 @@ export class ProductDetailsComponent implements AfterViewInit, OnChanges, OnDest
         this.isLoading = false;
         this.changeDetectorRef.detectChanges();
       });
+  }
+
+  private clampToStock(nextQuantity: number): number {
+    return this.availableStock ? Math.min(nextQuantity, this.availableStock) : nextQuantity;
+  }
+
+  private syncStockWatch(): void {
+    const productId = this.product?.id ?? null;
+    if (productId === this.stockProductId) {
+      return;
+    }
+    this.stopStockWatch?.();
+    this.stopStockWatch = undefined;
+    this.stockProductId = productId;
+    this.availableStock = null;
+    if (!productId || !this.apiBaseUrl) {
+      return;
+    }
+    this.stopStockWatch = watchProductStock(
+      productId,
+      (available) => {
+        this.availableStock = available;
+        this.quantityValue = this.clampToStock(this.quantityValue);
+        this.changeDetectorRef.detectChanges();
+      },
+      this.apiBaseUrl,
+    );
   }
 
   private renderSimilarProducts(): void {

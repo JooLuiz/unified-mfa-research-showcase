@@ -7,11 +7,12 @@
  */
 
 import { navigate } from "../utils/navigate";
+import { getCartTotalValue } from "../utils/cartActions";
 import {
-  getCartTotalValue,
-  updateCartItem,
-  removeCartItem,
-} from "../utils/cartActions";
+  changeCartQuantity,
+  removeFromCart,
+  persistCart,
+} from "../utils/cartChanges";
 import {
   isAuthenticated,
   rememberPostLoginRedirect,
@@ -69,12 +70,13 @@ async function renderCheckoutPage(appState, pageMount, modules, activeCleanupFun
   activeCleanupFunctions.push(
     modules.mountCheckoutItems(checkoutItemsMount, {
       productsById: appState.productsById,
-      onQuantityChange: (productId, quantity) => {
-        updateCartItem(appState, productId, quantity);
+      apiBaseUrl: MOCK_API_BASE_URL,
+      onQuantityChange: async (productId, quantity) => {
+        await changeCartQuantity(appState, productId, quantity);
         window.dispatchEvent(new CustomEvent("global:renderApp"));
       },
-      onRemoveItem: (productId) => {
-        removeCartItem(appState, productId);
+      onRemoveItem: async (productId) => {
+        await removeFromCart(appState, productId);
         window.dispatchEvent(new CustomEvent("global:renderApp"));
       },
     }),
@@ -131,6 +133,7 @@ async function renderCheckoutPage(appState, pageMount, modules, activeCleanupFun
     modules.mountApplyCoupon(applyCouponMount, {
       onCouponApplied: (couponPayload) => {
         appState.appliedCoupon = couponPayload;
+        void persistCart(appState);
         window.dispatchEvent(new CustomEvent("global:renderApp"));
       },
     }),

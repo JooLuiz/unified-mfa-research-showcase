@@ -12,6 +12,7 @@ import {
 import { CommonModule } from "@angular/common";
 import { createApplication } from "@angular/platform-browser";
 import "./styles.css";
+import { watchProductStock } from "./stock-watcher";
 
 type Product = {
   id: string;
@@ -29,6 +30,7 @@ type ProductsById = Record<string, Product>;
 
 type CheckoutItemsProps = {
   productsById: ProductsById;
+  apiBaseUrl?: string;
   onQuantityChange?: (productId: string, quantity: number) => void;
   onRemoveItem?: (productId: string) => void;
 };
@@ -38,6 +40,8 @@ declare global {
     __APP_SHELL_CART__?: unknown;
   }
 }
+
+const DEFAULT_API_BASE_URL = "http://localhost:4000/api";
 
 const normalizeQuantity = (nextQuantity: number): number => {
   const parsedQuantity = Number(nextQuantity);
@@ -112,6 +116,7 @@ function readCartItemsFromGlobalState(): CartItem[] {
               class="checkout-quantity-input"
               type="number"
               min="1"
+              [attr.max]="maxQuantity(cartItem)"
               [value]="cartItem.quantity"
               (change)="handleQuantityChange($event, cartItem.productId)"
             />
@@ -132,6 +137,9 @@ class CheckoutItemsComponent implements OnChanges {
   @Input() cartItems: CartItem[] = [];
 
   @Input() productsById: ProductsById = {};
+
+  /** Free units per product (not counting what this cart already holds). */
+  @Input() availableById: Record<string, number> = {};
 
   @Output() quantityChange = new EventEmitter<{
     productId: string;
@@ -156,16 +164,29 @@ class CheckoutItemsComponent implements OnChanges {
     });
   }
 
+  maxQuantity(cartItem: CartItem): number | null {
+    const available = this.availableById[cartItem.productId];
+    return available === undefined ? null : cartItem.quantity + available;
+  }
+
+  private clampToStock(cartItem: CartItem, nextQuantity: number): number {
+    const max = this.maxQuantity(cartItem);
+    return max === null ? nextQuantity : Math.min(nextQuantity, max);
+  }
+
   handleIncreaseQuantity(cartItem: CartItem): void {
-    this.quantityChange.emit({
-      productId: cartItem.productId,
-      quantity: cartItem.quantity + 1,
-    });
+    const nextQuantity = this.clampToStock(cartItem, cartItem.quantity + 1);
+    if (nextQuantity === cartItem.quantity) {
+      return;
+    }
+    this.quantityChange.emit({ productId: cartItem.productId, quantity: nextQuantity });
   }
 
   handleQuantityChange(event: Event, productId: string): void {
     const targetInput = event.target as HTMLInputElement | null;
-    const nextQuantity = normalizeQuantity(Number(targetInput?.value));
+    const cartItem = this.cartItems.find((item) => item.productId === productId);
+    const typedQuantity = normalizeQuantity(Number(targetInput?.value));
+    const nextQuantity = cartItem ? this.clampToStock(cartItem, typedQuantity) : typedQuantity;
     if (targetInput) {
       targetInput.value = String(nextQuantity);
     }
@@ -185,11 +206,41 @@ export function mountCheckoutItems(
   let componentRef: ComponentRef<CheckoutItemsComponent> | null = null;
   let isUnmounted = false;
 
+  const availableById: Record<string, number> = {};
+  const stopStockWatches = new Map<string, () => void>();
+
+  const syncStockWatches = (cartItems: CartItem[]): void => {
+    const cartProductIds = new Set(cartItems.map((item) => item.productId));
+    stopStockWatches.forEach((stop, productId) => {
+      if (!cartProductIds.has(productId)) {
+        stop();
+        stopStockWatches.delete(productId);
+        delete availableById[productId];
+      }
+    });
+    cartProductIds.forEach((productId) => {
+      if (stopStockWatches.has(productId)) {
+        return;
+      }
+      const stop = watchProductStock(
+        productId,
+        (available) => {
+          availableById[productId] = available;
+          componentRef?.setInput("availableById", { ...availableById });
+        },
+        props.apiBaseUrl ?? DEFAULT_API_BASE_URL,
+      );
+      stopStockWatches.set(productId, stop);
+    });
+  };
+
   const syncCartItemsFromGlobalState = (): void => {
     if (!componentRef) {
       return;
     }
-    componentRef.setInput("cartItems", readCartItemsFromGlobalState());
+    const cartItems = readCartItemsFromGlobalState();
+    componentRef.setInput("cartItems", cartItems);
+    syncStockWatches(cartItems);
   };
 
   const handleGlobalCartUpdated = (): void => {
@@ -220,6 +271,8 @@ export function mountCheckoutItems(
   return () => {
     isUnmounted = true;
     window.removeEventListener("cart:updateGlobalCart", handleGlobalCartUpdated);
+    stopStockWatches.forEach((stop) => stop());
+    stopStockWatches.clear();
     void bootstrapPromise.then(() => {
       componentRef?.destroy();
       applicationRef?.destroy();

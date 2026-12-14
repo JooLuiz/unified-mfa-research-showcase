@@ -60,7 +60,13 @@
 | Ecommerce Shell (`renderActions.js`) | FAQ | `POST /api/faq` — `{ name, email, contactMethod, question }` | HTTP → Mock Data Service | Mock Data Service (stores FAQ entry) |
 | Social Media Shell (`renderActions.js`) | Posts | `POST /api/posts` — `{ content, imageUrl, authorId }` | HTTP → Mock Data Service | Social Media Shell (prepends created post to `appState.posts`) |
 | Ecommerce Shell (`renderActions.js`) | Orders | `GET /api/orders` — list user's orders | HTTP → Mock Data Service | Ecommerce Shell (renders order list in account page) |
-| Ecommerce Shell (`renderActions.js`) | Orders | `POST /api/orders` — `{ items, subtotal, discountAmount, totalAmount, appliedCoupon, shippingAddress }` | HTTP → Mock Data Service | Mock Data Service (stores order) |
+| Ecommerce Shell (`renderActions.js`) | Orders | `POST /api/orders` — `{ items, subtotal, discountAmount, totalAmount, appliedCoupon, shippingAddress }` | HTTP → Mock Data Service | Mock Data Service (commits the stock reservations, stores the order, clears the saved cart; 409 when stock is short) |
+| Ecommerce Shell (`stockCommands.js`) | Stock | `PUT /api/stock/reservations/:productId` — `{ quantity, sessionId }`; Bearer token when logged in, visitor `sessionId` otherwise | HTTP → Mock Data Service | Mock Data Service (holds the units; 409 `{ available }` when short; publishes `stock.changed`) |
+| Ecommerce Shell (`stockCommands.js`) | Stock | `POST /api/stock/reservations/claim` — `{ sessionId }` after login | HTTP → Mock Data Service | Mock Data Service (moves visitor reservations to the user) |
+| Ecommerce Shell (`cartCommands.js`) | Cart | `GET /api/cart` — saved cart on boot and after login | HTTP → Mock Data Service | Ecommerce Shell (fills `appState.cartItems`) |
+| Ecommerce Shell (`cartCommands.js`) | Cart | `PUT /api/cart` — `{ items, appliedCoupon }` after each cart change (logged in) | HTTP → Mock Data Service | Mock Data Service (stores the cart; publishes `cart.changed` to the user) |
+| Product Card, Product Details Page, Checkout Items (`stockWatcher`) | Stock | `GET /api/stock?productIds=…` — free units | HTTP → Mock Data Service | The same MFE (limits quantity; out of stock disables or hides Add to Cart) |
+| Product Card, Product Details Page, Checkout Items (`stockWatcher`) | Stock | `GET /api/events?channels=stock` — `stock.changed { productId, available }`; one connection per MFE bundle | SSE (`EventSource`) ← Mock Data Service | The same MFE (updates the limit live) |
 | Order Details MFE | Orders | `GET /api/orders/:id` — single order details | HTTP → Mock Data Service | Order Details MFE (renders full order view) |
 
 ---
@@ -74,6 +80,8 @@
 | Ecommerce Shell (`authActions.js`) | Account | Auth token (JWT string) | Write to `ecommerce-shell:auth-token` | Ecommerce Shell (`authActions.js` reads on bootstrap to restore session) |
 | Ecommerce Shell (`authActions.js`) | Account | User object (JSON: id, username, fullName, email, address) | Write to `ecommerce-shell:auth-user` | Ecommerce Shell (`authActions.js` reads on bootstrap) |
 | Ecommerce Shell (`PLPFilterActions.js`) | Products | PLP filters (JSON: `{ searchQuery, minPrice, maxPrice, categoryIds }`) | Write to `ecommerce-shell:plp-filters` | Ecommerce Shell (`PLPFilterActions.js` reads on bootstrap to restore last-used filters) |
+| Ecommerce Shell (`visitorSession.js`) | Stock | Visitor stock session id (UUID) | Write to `ecommerce-shell:visitor-session` | Mock Data Service (owner of the visitor's reservations) |
+| Ecommerce Shell (`visitorSession.js`) | Cart | Visitor cart (JSON: `[{ productId, quantity }]`) | Write to `ecommerce-shell:visitor-cart` | Ecommerce Shell (restores it on boot; merged into the saved cart on login, then removed) |
 | Order Details MFE (`order-details.js`) | Account / Orders | Auth token (JWT string) | Read from `ecommerce-shell:auth-token` | Order Details MFE (uses token to request `GET /api/orders/:id`) |
 | Social Media Shell (`authActions.js`) | Account | Auth token (JWT string) | Write to `social-media-shell:auth-token` | Social Media Shell (`authActions.js` reads on bootstrap) |
 | Social Media Shell (`authActions.js`) | Account | User object (JSON: id, username, fullName, email, address) | Write to `social-media-shell:auth-user` | Social Media Shell (`authActions.js` reads on bootstrap) |
@@ -126,18 +134,18 @@
 
 | App / Component | Events | API-based | Web Storage | Global State | Query Params | URL Changes |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Ecommerce Shell** | Dispatches & listens to 6 event types | 9 API interactions | localStorage (3 keys) + sessionStorage (1 key) | Writes `window.__APP_SHELL_CART__` | Builds `productId` query params for navigation; does not parse ids for MFEs | `pushState`, `replaceState` |
+| **Ecommerce Shell** | Dispatches & listens to 6 event types | 13 API interactions | localStorage (5 keys) + sessionStorage (1 key) | Writes `window.__APP_SHELL_CART__` | Builds `productId` query params for navigation; does not parse ids for MFEs | `pushState`, `replaceState` |
 | **Social Media Shell** | Dispatches & listens to 4 event types | 7 API interactions | localStorage (2 keys) + sessionStorage (1 key) | -- | Builds cross-shell query params | `navigateToUrl`, `replaceState`, `location.assign/href` |
 | **Header** | Dispatches `host:navigate`, `host:logout` | -- | -- | -- | -- | -- |
 | **Footer** | -- | -- | -- | -- | -- | -- |
-| **Product Card** | -- | `GET /products/:id` | -- | -- | -- | -- |
+| **Product Card** | -- | `GET /products/:id`, `GET /stock`, SSE `stock` | -- | -- | -- | -- |
 | **Product Showcase** | -- | `GET /showcases/:id` | -- | -- | -- | -- |
 | **Product List Page** | -- | `GET /products?...`, `GET /categories` | -- | -- | Builds API query params | -- |
-| **Product Details Page** | -- | `GET /products/:id` | -- | -- | Reads `productId` from `window.location.search` | -- |
+| **Product Details Page** | -- | `GET /products/:id`, `GET /stock`, SSE `stock` | -- | -- | Reads `productId` from `window.location.search` | -- |
 | **Banners** | -- | `GET /banners/:id` | -- | -- | -- | -- |
 | **Formulary (iframe)** | postMessage (resize + form-submitted) | -- | -- | -- | Reads `type`, `name`, `email`, `authorId` from URL | -- |
 | **Checkout Empty (iframe)** | postMessage (resize + go-shopping) | -- | -- | -- | -- | -- |
-| **Checkout Items/Summary/Coupon** | -- | -- | -- | Checkout Items reads `window.__APP_SHELL_CART__` | -- | -- |
+| **Checkout Items/Summary/Coupon** | -- | Checkout Items: `GET /stock`, SSE `stock` | -- | Checkout Items reads `window.__APP_SHELL_CART__` | -- | -- |
 | **Login** | -- | `POST /auth/login` | -- | -- | -- | -- |
 | **Account** | -- | -- | -- | -- | -- | -- |
 | **Order Details** | -- | `GET /orders/:id` | Reads `ecommerce-shell:auth-token` | -- | Reads `orderId` from `window.location.pathname` | -- |

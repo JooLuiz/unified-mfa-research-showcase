@@ -13,6 +13,7 @@ import {
 import loadRemoteModules from "./utils/loadRemoteModules";
 import loadMockData from "./utils/loadData";
 import { mountNotificationCenter } from "./notifications/notificationCenter";
+import { addToCart, loadInitialCart, resetCartOnLogout } from "./utils/cartChanges";
 
 import { mountHeaderAndFooter } from "./utils/mountActions";
 
@@ -205,33 +206,23 @@ window.addEventListener("auth:changed", () => {
 
 window.addEventListener("auth:logout-request", () => {
   clearAuthSession(appState);
+  resetCartOnLogout(appState);
   navigate("/");
 });
 
-window.addEventListener("cart:add-item", (event) => {
+window.addEventListener("cart:add-item", async (event) => {
   const payload = event.detail;
   if (!payload || !payload.productId) {
     return;
   }
-
   const incomingQuantity = Number(payload.quantity);
   const quantityValue =
     Number.isFinite(incomingQuantity) && incomingQuantity > 0
       ? incomingQuantity
       : 1;
-  const existingItem = appState.cartItems.find(
-    (cartItem) => cartItem.productId === payload.productId,
-  );
-  if (existingItem) {
-    existingItem.quantity += quantityValue;
-  } else {
-    appState.cartItems.push({
-      productId: payload.productId,
-      quantity: quantityValue,
-    });
+  if (await addToCart(appState, payload.productId, quantityValue)) {
+    renderApp();
   }
-  setGlobalCartVariable();
-  renderApp();
 });
 
 async function bootstrap() {
@@ -243,7 +234,7 @@ async function bootstrap() {
   readStoredPLPFilters(appState);
   readStoredAuth(appState);
   await loadMockData(appState);
-  setGlobalCartVariable();
+  await loadInitialCart(appState);
   if (appState.authToken) {
     void refreshCurrentUserFromApi(appState);
   }

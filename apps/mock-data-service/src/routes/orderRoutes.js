@@ -9,14 +9,18 @@
 const express = require("express");
 const { extractUserIdFromToken } = require("../domain/auth");
 const { generateIdentifier } = require("../domain/identifiers");
+const { INSUFFICIENT_STOCK } = require("../domain/stockLedger");
+const { publishStockChanges } = require("./stockRoutes");
+const { clearSavedCart } = require("./cartRoutes");
 
 /**
  * Creates the order router.
  *
  * @param {{ readJsonFile: (fileName: string) => Promise<any>, readJsonFileWithDefault: (fileName: string, defaultValue: any) => Promise<any>, writeJsonFile: (fileName: string, data: any) => Promise<void> }} jsonStore - JSON file store bound to the data directory.
+ * @param {{ stockLedger: object, eventHub: object }} stockServices - Ledger committed on each order and hub that publishes stock.changed.
  * @returns {import("express").Router} Router with the /orders routes.
  */
-function createOrderRouter(jsonStore) {
+function createOrderRouter(jsonStore, { stockLedger, eventHub }) {
   const router = express.Router();
 
   router.post("/orders", async (request, response) => {
@@ -42,6 +46,23 @@ function createOrderRouter(jsonStore) {
         response.status(400).json({ message: "An order must include at least one item" });
         return;
       }
+
+      try {
+        stockLedger.commitOrder(matchingUser.id, orderItems);
+      } catch (error) {
+        if (error.code === INSUFFICIENT_STOCK) {
+          response.status(409).json({
+            message: "Not enough stock",
+            productId: error.productId,
+            available: error.available,
+          });
+          return;
+        }
+        throw error;
+      }
+      await jsonStore.writeJsonFile("stock.json", stockLedger.snapshot());
+      publishStockChanges(eventHub, stockLedger, orderItems.map((item) => item.productId));
+      await clearSavedCart(jsonStore, matchingUser.id);
 
       const newOrder = {
         id: generateIdentifier("order"),

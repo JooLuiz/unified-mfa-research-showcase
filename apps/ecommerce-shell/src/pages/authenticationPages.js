@@ -14,6 +14,7 @@ import {
 } from "../utils/authActions";
 import { MOCK_API_BASE_URL } from "../utils/constants";
 import { notify } from "../notifications/notificationBus";
+import { mergeVisitorCartOnLogin } from "../utils/cartChanges";
 
 /**
  * Renders the login page, redirecting away when already authenticated.
@@ -39,8 +40,9 @@ async function renderLoginPage(appState, pageMount, modules, activeCleanupFuncti
     modules.mountLoginForm(loginMount, {
       apiBaseUrl: MOCK_API_BASE_URL,
       redirectAfterLogin: consumePostLoginRedirect(),
-      onLoginSuccess: ({ token, user, redirectAfterLogin }) => {
+      onLoginSuccess: async ({ token, user, redirectAfterLogin }) => {
         setAuthSession(appState, { token, user });
+        await mergeVisitorCartOnLogin(appState);
         notify({
           type: "success",
           title: "Signed in",
