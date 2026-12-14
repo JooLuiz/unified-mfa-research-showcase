@@ -11,6 +11,7 @@ type StockListener = (available: number) => void;
 const listenersByProduct = new Map<string, Set<StockListener>>();
 const availableByProduct = new Map<string, number>();
 let eventSource: EventSource | null = null;
+let connectionGeneration = 0;
 
 function notifyListeners(productId: string): void {
   const available = availableByProduct.get(productId);
@@ -33,6 +34,7 @@ function openEvents(apiBaseUrl: string): void {
 }
 
 async function loadAvailable(apiBaseUrl: string, productId: string): Promise<void> {
+  const generation = connectionGeneration;
   try {
     const response = await fetch(`${apiBaseUrl}/stock?productIds=${encodeURIComponent(productId)}`);
     if (!response.ok) {
@@ -40,7 +42,8 @@ async function loadAvailable(apiBaseUrl: string, productId: string): Promise<voi
     }
     const { items } = (await response.json()) as { items: { productId: string; available: number }[] };
     const match = items.find((item) => item.productId === productId);
-    if (match && !availableByProduct.has(productId)) {
+    const isStale = generation !== connectionGeneration || !listenersByProduct.has(productId);
+    if (match && !isStale && !availableByProduct.has(productId)) {
       availableByProduct.set(productId, match.available);
       notifyListeners(productId);
     }
@@ -79,6 +82,8 @@ export function watchProductStock(
     if (eventSource && listenersByProduct.size === 0) {
       eventSource.close();
       eventSource = null;
+      availableByProduct.clear();
+      connectionGeneration += 1;
     }
   };
 }

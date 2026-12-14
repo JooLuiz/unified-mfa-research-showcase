@@ -51,3 +51,19 @@ test("commitOrder changes nothing when an item is short", () => {
   );
   assert.deepEqual(ledger.snapshot(), { "p-01": 4, "p-02": 1 });
 });
+
+test("restoreReservations holds only what still fits", () => {
+  const ledger = createStockLedger({ "p-1": 3, "p-2": 5 });
+  ledger.setReservation("visitor:a", "p-1", 2);
+  const held = ledger.restoreReservations("user-1", [
+    { productId: "p-1", quantity: 4 },
+    { productId: "p-2", quantity: 2 },
+  ]);
+  assert.equal(ledger.reservedBy("user-1", "p-1"), 1);
+  assert.equal(ledger.reservedBy("user-1", "p-2"), 2);
+  assert.equal(ledger.available("p-1"), 0);
+  assert.deepEqual(held, [
+    { productId: "p-1", quantity: 1 },
+    { productId: "p-2", quantity: 2 },
+  ]);
+});

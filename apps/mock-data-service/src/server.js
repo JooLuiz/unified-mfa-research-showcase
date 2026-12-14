@@ -25,6 +25,7 @@ const { createEventHub } = require("./infrastructure/eventHub");
 const { createStockLedger } = require("./domain/stockLedger");
 const { createStockRouter } = require("./routes/stockRoutes");
 const { createCartRouter } = require("./routes/cartRoutes");
+const { restoreCartReservations } = require("./infrastructure/restoreCartReservations");
 
 const app = express();
 const port = process.env.PORT || 4000;
@@ -53,8 +54,10 @@ app.use("/api", createOrderRouter(jsonStore, { stockLedger, eventHub }));
 app.use("/api", createExportRouter(jsonStore));
 app.use("/api", createAdminRouter(jsonStore));
 
-app.listen(port, () => {
-  const startupMessage = `mock-data-service running on http://localhost:${port}`;
-  console.log("startupMessage");
-  console.log(startupMessage);
+restoreCartReservations({ jsonStore, stockLedger }).finally(() => {
+  app.listen(port, () => {
+    const startupMessage = `mock-data-service running on http://localhost:${port}`;
+    console.log("startupMessage");
+    console.log(startupMessage);
+  });
 });

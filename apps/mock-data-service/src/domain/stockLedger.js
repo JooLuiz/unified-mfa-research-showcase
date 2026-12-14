@@ -94,6 +94,26 @@ function createStockLedger(initialStock) {
   }
 
   /**
+   * Rebuilds an owner's reservations from a saved cart, holding only what still fits.
+   *
+   * @param {string} owner - Owner of the saved cart.
+   * @param {{ productId: string, quantity: number }[]} items - Saved cart items.
+   * @returns {{ productId: string, quantity: number }[]} Items now held, with reduced quantities.
+   */
+  function restoreReservations(owner, items) {
+    const heldItems = [];
+    for (const item of Array.isArray(items) ? items : []) {
+      const wanted = Math.max(Math.floor(Number(item?.quantity) || 0), 0);
+      const fits = Math.min(wanted, available(item?.productId) + reservedBy(owner, item?.productId));
+      if (item?.productId && fits > 0) {
+        setReservation(owner, item.productId, fits);
+        heldItems.push({ productId: item.productId, quantity: fits });
+      }
+    }
+    return heldItems;
+  }
+
+  /**
    * Moves every reservation from one owner to another, adding quantities.
    *
    * @param {string} fromOwner - Owner giving up the reservations.
@@ -142,7 +162,15 @@ function createStockLedger(initialStock) {
     return Object.fromEntries(onHand);
   }
 
-  return { available, reservedBy, setReservation, transferReservations, commitOrder, snapshot };
+  return {
+    available,
+    reservedBy,
+    setReservation,
+    restoreReservations,
+    transferReservations,
+    commitOrder,
+    snapshot,
+  };
 }
 
 module.exports = { createStockLedger, INSUFFICIENT_STOCK };

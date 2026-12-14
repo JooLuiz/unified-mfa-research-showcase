@@ -41,8 +41,9 @@ async function renderLoginPage(appState, pageMount, modules, activeCleanupFuncti
       apiBaseUrl: MOCK_API_BASE_URL,
       redirectAfterLogin: consumePostLoginRedirect(),
       onLoginSuccess: async ({ token, user, redirectAfterLogin }) => {
-        setAuthSession(appState, { token, user });
-        await mergeVisitorCartOnLogin(appState);
+        await mergeVisitorCartOnLogin(appState, token, () =>
+          setAuthSession(appState, { token, user }),
+        );
         notify({
           type: "success",
           title: "Signed in",

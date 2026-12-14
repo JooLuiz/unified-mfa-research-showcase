@@ -12,6 +12,7 @@ const DEFAULT_API_BASE_URL = "http://localhost:4000/api";
 const listenersByProduct = new Map();
 const availableByProduct = new Map();
 let eventSource = null;
+let connectionGeneration = 0;
 
 function notifyListeners(productId) {
   const available = availableByProduct.get(productId);
@@ -36,10 +37,13 @@ function closeEventsWhenIdle() {
   if (eventSource && listenersByProduct.size === 0) {
     eventSource.close();
     eventSource = null;
+    availableByProduct.clear();
+    connectionGeneration += 1;
   }
 }
 
 async function loadAvailable(apiBaseUrl, productId) {
+  const generation = connectionGeneration;
   try {
     const response = await fetch(`${apiBaseUrl}/stock?productIds=${encodeURIComponent(productId)}`);
     if (!response.ok) {
@@ -47,7 +51,8 @@ async function loadAvailable(apiBaseUrl, productId) {
     }
     const { items } = await response.json();
     const match = items.find((item) => item.productId === productId);
-    if (match && !availableByProduct.has(productId)) {
+    const isStale = generation !== connectionGeneration || !listenersByProduct.has(productId);
+    if (match && !isStale && !availableByProduct.has(productId)) {
       availableByProduct.set(productId, match.available);
       notifyListeners(productId);
     }
