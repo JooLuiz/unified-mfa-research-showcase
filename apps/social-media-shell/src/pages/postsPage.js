@@ -14,6 +14,7 @@ import {
 import { ECOMMERCE_SHELL_BASE_URL } from "../utils/constants";
 import { notify } from "../notifications/notificationBus";
 import { persistNewPost } from "../commands/postCommands";
+import { buildPostFeedProps } from "../utils/postFeedProps";
 
 const POSTS_PER_BANNER_GROUP = 4;
 
@@ -142,16 +143,7 @@ async function renderPostsPage(appState, pageMount, modules, activeCleanupFuncti
       modules.mountPostFeed(groupContainer, {
         title: groupIndex === 0 ? "Latest Posts" : "More Posts",
         posts: postsGroup,
-        onLike: (postId) => {
-          console.log("renderPostsPage - postId");
-          console.log(postId);
-        },
-        onAuthorClick: (author) => {
-          if (author?.username) {
-            console.log("renderPostsPage - authorClicked");
-            console.log(author);
-          }
-        },
+        ...buildPostFeedProps(appState),
       }),
     );
 

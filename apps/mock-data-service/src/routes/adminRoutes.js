@@ -7,6 +7,7 @@
  */
 
 const express = require("express");
+const { toPublicPost } = require("../domain/postLikes");
 const { buildPublicUser, extractUserIdFromToken, isAdminUser } = require("../domain/auth");
 const { readOrderStatus } = require("../domain/orderStatus");
 
@@ -99,10 +100,7 @@ function createAdminRouter(jsonStore) {
       const usersById = buildUsersById(usersData);
 
       const postsWithAuthor = postsData
-        .map((postRecord) => ({
-          ...postRecord,
-          author: usersById[postRecord.authorId] || null,
-        }))
+        .map((postRecord) => toPublicPost(postRecord, usersById[postRecord.authorId] || null, null))
         .sort((firstPost, secondPost) =>
           new Date(secondPost.createdAt).getTime() - new Date(firstPost.createdAt).getTime(),
         );

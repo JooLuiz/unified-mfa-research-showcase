@@ -10,7 +10,7 @@ const express = require("express");
 const { extractUserIdFromToken } = require("../domain/auth");
 
 /** Channels a visitor (no token) may subscribe to. */
-const PUBLIC_CHANNELS = new Set(["stock"]);
+const PUBLIC_CHANNELS = new Set(["stock", "likes"]);
 
 /**
  * Parses the comma-separated channels query value.

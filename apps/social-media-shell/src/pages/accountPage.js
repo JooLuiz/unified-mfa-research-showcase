@@ -14,6 +14,7 @@ import {
 import { persistAccountUpdate } from "../commands/accountCommands";
 import { requestCsvExport } from "../exports/requestCsvExport";
 import { notify } from "../notifications/notificationBus";
+import { buildPostFeedProps } from "../utils/postFeedProps";
 
 /**
  * Renders the account page with profile, address, and "My Posts" sections.
@@ -137,16 +138,7 @@ async function renderAccountPage(appState, pageMount, modules, activeCleanupFunc
       title: "",
       layoutMode: "grid",
       posts: currentUserPosts,
-      onLike: (postId) => {
-        console.log("renderAccountPage - postId");
-        console.log(postId);
-      },
-      onAuthorClick: (author) => {
-        if (author?.username) {
-          console.log("renderAccountPage - authorClicked");
-          console.log(author);
-        }
-      },
+      ...buildPostFeedProps(appState),
     }),
   );
 }

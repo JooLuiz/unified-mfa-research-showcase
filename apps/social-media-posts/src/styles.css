@@ -117,3 +117,13 @@
   font-size: 0.9rem;
   color: #444;
 }
+
+.post-card-action-liked {
+  background: #222;
+  color: #fff;
+}
+
+.post-card-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}

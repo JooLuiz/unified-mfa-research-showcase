@@ -1,6 +1,6 @@
 /**
  * Serves post routes for the mock data service.
- * Role: Handles GET and POST /posts, mounted at /api.
+ * Role: Handles GET /posts, GET /posts/:id and POST /posts, mounted at /api.
  * Not in this file: Token helpers (src/domain/auth.js) or id generation (src/domain/identifiers.js).
  * Key dependencies: posts.json and users.json via the JSON store.
  * See also: src/server.js.
@@ -9,6 +9,20 @@
 const express = require("express");
 const { buildPublicUser, extractUserIdFromToken } = require("../domain/auth");
 const { generateIdentifier } = require("../domain/identifiers");
+const { toPublicPost } = require("../domain/postLikes");
+
+/**
+ * Maps user ids to public user records.
+ *
+ * @param {object[]} usersData - Stored users.
+ * @returns {Record<string, object>} Public users by id.
+ */
+function buildPublicUsersById(usersData) {
+  return usersData.reduce((accumulator, userRecord) => {
+    accumulator[userRecord.id] = buildPublicUser(userRecord);
+    return accumulator;
+  }, {});
+}
 
 /**
  * Creates the post router.
@@ -19,20 +33,16 @@ const { generateIdentifier } = require("../domain/identifiers");
 function createPostRouter(jsonStore) {
   const router = express.Router();
 
-  router.get("/posts", async (_request, response) => {
+  router.get("/posts", async (request, response) => {
     try {
+      const viewerId = extractUserIdFromToken(request.headers.authorization);
       const postsData = await jsonStore.readJsonFile("posts.json");
-      const usersData = await jsonStore.readJsonFile("users.json");
-      const usersById = usersData.reduce((accumulator, userRecord) => {
-        accumulator[userRecord.id] = buildPublicUser(userRecord);
-        return accumulator;
-      }, {});
+      const usersById = buildPublicUsersById(await jsonStore.readJsonFile("users.json"));
 
       const postsWithAuthor = postsData
-        .map((postRecord) => ({
-          ...postRecord,
-          author: usersById[postRecord.authorId] || null,
-        }))
+        .map((postRecord) =>
+          toPublicPost(postRecord, usersById[postRecord.authorId] || null, viewerId),
+        )
         .sort((firstPost, secondPost) =>
           new Date(secondPost.createdAt).getTime() - new Date(firstPost.createdAt).getTime(),
         );
@@ -44,6 +54,25 @@ function createPostRouter(jsonStore) {
     } catch (error) {
       response.status(500).json({
         message: "Unable to load posts",
+        details: error.message,
+      });
+    }
+  });
+
+  router.get("/posts/:id", async (request, response) => {
+    try {
+      const viewerId = extractUserIdFromToken(request.headers.authorization);
+      const postsData = await jsonStore.readJsonFile("posts.json");
+      const postRecord = postsData.find((candidate) => candidate.id === request.params.id);
+      if (!postRecord) {
+        response.status(404).json({ message: "Post not found" });
+        return;
+      }
+      const usersById = buildPublicUsersById(await jsonStore.readJsonFile("users.json"));
+      response.json(toPublicPost(postRecord, usersById[postRecord.authorId] || null, viewerId));
+    } catch (error) {
+      response.status(500).json({
+        message: "Unable to load post",
         details: error.message,
       });
     }
@@ -91,10 +120,7 @@ function createPostRouter(jsonStore) {
       const updatedPosts = [newPost, ...postsData];
       await jsonStore.writeJsonFile("posts.json", updatedPosts);
 
-      response.status(201).json({
-        ...newPost,
-        author: buildPublicUser(matchingUser),
-      });
+      response.status(201).json(toPublicPost(newPost, buildPublicUser(matchingUser), matchingUser.id));
     } catch (error) {
       response.status(500).json({
         message: "Unable to create post",

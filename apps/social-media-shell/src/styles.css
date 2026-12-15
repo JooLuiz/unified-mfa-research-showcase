@@ -214,3 +214,14 @@ react-header-mfe {
     position: static;
   }
 }
+
+.single-post-page {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.single-post-page > #singlePostMount {
+  align-self: stretch;
+}

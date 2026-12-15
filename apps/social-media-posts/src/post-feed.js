@@ -1,65 +1,9 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
+import { PostCardView } from "./PostCardView";
 import "./styles.css";
 
-function formatPostDate(isoDateString) {
-  if (!isoDateString) {
-    return "";
-  }
-  const dateValue = new Date(isoDateString);
-  if (Number.isNaN(dateValue.getTime())) {
-    return isoDateString;
-  }
-  return dateValue.toLocaleString();
-}
-
-function PostCardView({ post, layoutMode, onLike, onAuthorClick }) {
-  const author = post.author || {};
-  const authorDisplayName = author.fullName || author.username || "Unknown user";
-  const cardClassName =
-    layoutMode === "grid" ? "post-card post-card-grid" : "post-card";
-
-  return (
-    <article className={cardClassName}>
-      <header className="post-card-header">
-        {author.avatarUrl && (
-          <img
-            className="post-card-avatar"
-            src={author.avatarUrl}
-            alt={`${authorDisplayName} avatar`}
-            onClick={() => onAuthorClick && onAuthorClick(author)}
-          />
-        )}
-        <div className="post-card-author">
-          <button
-            type="button"
-            className="post-card-author-button"
-            onClick={() => onAuthorClick && onAuthorClick(author)}
-          >
-            <strong>{authorDisplayName}</strong>
-          </button>
-          <span className="post-card-date">{formatPostDate(post.createdAt)}</span>
-        </div>
-      </header>
-      <p className="post-card-content">{post.content}</p>
-      {post.imageUrl && (
-        <img className="post-card-image" src={post.imageUrl} alt="Post visual" />
-      )}
-      <footer className="post-card-footer">
-        <button
-          type="button"
-          className="post-card-action"
-          onClick={() => onLike && onLike(post.id)}
-        >
-          Like ({post.likes || 0})
-        </button>
-        <span className="post-card-comments">Comments: {post.comments || 0}</span>
-      </footer>
-    </article>
-  );
-}
-
-function PostFeedView({ posts, title, layoutMode, onLike, onAuthorClick }) {
+function PostFeedView({ posts, title, layoutMode, currentUserId, apiBaseUrl, onLike, onAuthorClick }) {
   if (!Array.isArray(posts) || posts.length === 0) {
     return (
       <section className="post-feed-shell">
@@ -82,6 +26,8 @@ function PostFeedView({ posts, title, layoutMode, onLike, onAuthorClick }) {
             key={post.id}
             post={post}
             layoutMode={layoutMode}
+            currentUserId={currentUserId}
+            apiBaseUrl={apiBaseUrl}
             onLike={onLike}
             onAuthorClick={onAuthorClick}
           />
@@ -91,6 +37,14 @@ function PostFeedView({ posts, title, layoutMode, onLike, onAuthorClick }) {
   );
 }
 
+/**
+ * Mounts the post feed.
+ *
+ * @param {HTMLElement} containerElement - Mount target.
+ * @param {{ posts: object[], title?: string, layoutMode?: string, currentUserId?: string|null,
+ *   apiBaseUrl?: string, onLike?: (postId: string) => Promise<object>, onAuthorClick?: Function }} props
+ * @returns {() => void} Unmounts the feed.
+ */
 export function mountPostFeed(containerElement, props) {
   const root = createRoot(containerElement);
   root.render(
@@ -98,6 +52,8 @@ export function mountPostFeed(containerElement, props) {
       posts={props.posts}
       title={props.title}
       layoutMode={props.layoutMode}
+      currentUserId={props.currentUserId}
+      apiBaseUrl={props.apiBaseUrl}
       onLike={props.onLike}
       onAuthorClick={props.onAuthorClick}
     />,

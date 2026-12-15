@@ -1,0 +1,86 @@
+.single-post {
+  border: 1px solid #222;
+  background: #fff;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 720px;
+  font-family: Arial, sans-serif;
+}
+
+.single-post-status {
+  color: #444;
+}
+
+.single-post-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.single-post-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 99px;
+  object-fit: cover;
+  border: 1px solid #aaa;
+}
+
+.single-post-author {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.single-post-date {
+  font-size: 0.85rem;
+  color: #555;
+}
+
+.single-post-content {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.5;
+}
+
+.single-post-image {
+  width: 100%;
+  max-height: 480px;
+  object-fit: cover;
+  border: 1px solid #ddd;
+}
+
+.single-post-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.single-post-like {
+  border: 1px solid #333;
+  background: #f8f8f8;
+  padding: 0.45rem 0.75rem;
+  cursor: pointer;
+}
+
+.single-post-like-active {
+  background: #222;
+  color: #fff;
+}
+
+.single-post-like:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.single-post-comments {
+  font-size: 0.9rem;
+  color: #444;
+}
+
+.single-post-error {
+  margin: 0;
+  color: #b00020;
+}

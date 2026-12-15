@@ -17,7 +17,7 @@ import {
   refreshCurrentUserFromApi,
 } from "./utils/authActions";
 
-import loadMockData from "./utils/loadData";
+import loadMockData, { reloadPosts } from "./utils/loadData";
 import loadRemoteModules from "./utils/loadRemoteModules";
 import { navigate } from "./utils/navigate";
 import { createHeaderApp, createFooterApp } from "./utils/mountActions";
@@ -29,7 +29,9 @@ import {
   loginPageApp,
   accountPageApp,
   notificationsPageApp,
+  singlePostPageApp,
 } from "./utils/pageApps";
+import { readSinglePostId } from "./pages/singlePostPage";
 
 const appState = {
   posts: [],
@@ -48,6 +50,7 @@ const POSTS_PAGE_APP_NAME = "@social-media/posts-page";
 const LOGIN_PAGE_APP_NAME = "@social-media/login-page";
 const ACCOUNT_PAGE_APP_NAME = "@social-media/account-page";
 const NOTIFICATIONS_PAGE_APP_NAME = "@social-media/notifications-page";
+const SINGLE_POST_PAGE_APP_NAME = "@social-media/single-post-page";
 
 const PAGE_APP_NAMES = [
   FEED_PAGE_APP_NAME,
@@ -55,6 +58,7 @@ const PAGE_APP_NAMES = [
   LOGIN_PAGE_APP_NAME,
   ACCOUNT_PAGE_APP_NAME,
   NOTIFICATIONS_PAGE_APP_NAME,
+  SINGLE_POST_PAGE_APP_NAME,
 ];
 
 function activeOnExactPath(targetPath) {
@@ -134,6 +138,13 @@ function registerPageApplications() {
     activeWhen: activeOnExactPath("/notifications"),
     customProps: { appState, domElement: pageMountElement },
   });
+
+  registerApplication({
+    name: SINGLE_POST_PAGE_APP_NAME,
+    app: () => Promise.resolve(singlePostPageApp),
+    activeWhen: (currentLocation) => readSinglePostId(currentLocation.pathname) !== null,
+    customProps: { appState, domElement: pageMountElement },
+  });
 }
 
 window.addEventListener("global:renderApp", () => {
@@ -142,7 +153,7 @@ window.addEventListener("global:renderApp", () => {
 
 window.addEventListener("auth:changed", () => {
   syncServerInbox(appState);
-  reloadActivePageApp();
+  void reloadPosts(appState).then(reloadActivePageApp);
 });
 
 window.addEventListener("auth:logout-request", () => {

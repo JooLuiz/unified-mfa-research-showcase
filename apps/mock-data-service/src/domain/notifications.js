@@ -1,6 +1,6 @@
 /**
  * Notification records for the mock data service.
- * Role: Builds inbox records and the texts sent when an order is placed or changes status.
+ * Role: Builds inbox records and the texts sent when an order is placed or changes status, or a post is liked.
  * Not in this file: Storage and SSE delivery (src/infrastructure/notificationPublisher.js) or HTTP routes.
  * Key dependencies: src/domain/identifiers.js.
  * See also: src/routes/notificationRoutes.js.
@@ -130,6 +130,24 @@ function buildStatusChangeNotifications(order, adminIds) {
 }
 
 /**
+ * Record telling a post's author that someone liked it.
+ *
+ * @param {{ id: string, authorId: string }} post - Liked post.
+ * @param {{ fullName?: string, username?: string }} liker - User who liked.
+ * @returns {object} Notification record.
+ */
+function buildPostLikedNotification(post, liker) {
+  const likerName = liker.fullName || liker.username || "Someone";
+  return buildNotification({
+    userId: post.authorId,
+    app: "social",
+    title: "New like",
+    message: `${likerName} liked your post.`,
+    link: `/posts/${encodeURIComponent(post.id)}`,
+  });
+}
+
+/**
  * Reads the app filter from a query value.
  *
  * @param {unknown} rawApp - Query value.
@@ -143,5 +161,6 @@ module.exports = {
   buildNotification,
   buildOrderPlacedNotifications,
   buildStatusChangeNotifications,
+  buildPostLikedNotification,
   parseNotificationApp,
 };

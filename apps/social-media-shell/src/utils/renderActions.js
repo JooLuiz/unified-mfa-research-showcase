@@ -10,3 +10,4 @@ export { renderFeedPage } from "../pages/feedPage";
 export { renderPostsPage } from "../pages/postsPage";
 export { renderLoginPage } from "../pages/authenticationPages";
 export { renderAccountPage } from "../pages/accountPage";
+export { renderSinglePostPage } from "../pages/singlePostPage";
