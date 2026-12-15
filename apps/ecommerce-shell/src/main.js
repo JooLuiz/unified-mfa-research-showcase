@@ -13,6 +13,11 @@ import {
 import loadRemoteModules from "./utils/loadRemoteModules";
 import loadMockData from "./utils/loadData";
 import { mountNotificationCenter } from "./notifications/notificationCenter";
+import {
+  openNotificationLink,
+  renderNotificationsPage,
+  syncServerInbox,
+} from "./notifications/serverInbox";
 import { addToCart, loadInitialCart, resetCartOnLogout } from "./utils/cartChanges";
 
 import { mountHeaderAndFooter } from "./utils/mountActions";
@@ -131,6 +136,7 @@ async function renderApp() {
 
   const layoutMounts = baseLayout();
   mountHeaderAndFooter(appState, layoutMounts);
+  syncServerInbox(appState);
 
   if (pathName === "/") {
     await renderHomePage(appState, layoutMounts.pageMount, modules, activeCleanupFunctions);
@@ -164,6 +170,11 @@ async function renderApp() {
 
   if (pathName === "/login") {
     await renderLoginPage(appState, layoutMounts.pageMount, modules, activeCleanupFunctions);
+    return;
+  }
+
+  if (pathName === "/notifications") {
+    await renderNotificationsPage(layoutMounts.pageMount, activeCleanupFunctions);
     return;
   }
 
@@ -228,7 +239,7 @@ window.addEventListener("cart:add-item", async (event) => {
 async function bootstrap() {
   const notificationMount = document.getElementById("notificationMount");
   if (notificationMount) {
-    mountNotificationCenter(notificationMount);
+    mountNotificationCenter(notificationMount, { onOpenLink: openNotificationLink });
   }
 
   readStoredPLPFilters(appState);

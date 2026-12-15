@@ -1,5 +1,6 @@
 import { isAuthenticated } from "./authActions";
 import { navigate } from "./navigate";
+import { attachNotificationBell } from "../notifications/serverInbox";
 
 function buildHeaderState(appState) {
   return {
@@ -49,6 +50,7 @@ function createHeaderApp() {
     headerElement.addEventListener("host:logout", onHostLogout);
     window.addEventListener("auth:changed", onAuthChanged);
 
+    attachNotificationBell(headerElement);
     domElement.appendChild(headerElement);
     return Promise.resolve();
   }

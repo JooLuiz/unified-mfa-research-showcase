@@ -12,6 +12,7 @@ const { generateIdentifier } = require("../domain/identifiers");
 const { INSUFFICIENT_STOCK } = require("../domain/stockLedger");
 const { DEFAULT_ORDER_STATUS, normalizeOrderItems, readOrderStatus } = require("../domain/orderStatus");
 const { publishStockChanges } = require("./stockRoutes");
+const { buildOrderPlacedNotifications } = require("../domain/notifications");
 const { clearSavedCart } = require("./cartRoutes");
 
 /**
@@ -37,10 +38,10 @@ async function undoCommittedOrder(jsonStore, stockLedger, userId, stockItems) {
  * Creates the order router.
  *
  * @param {{ readJsonFile: (fileName: string) => Promise<any>, readJsonFileWithDefault: (fileName: string, defaultValue: any) => Promise<any>, writeJsonFile: (fileName: string, data: any) => Promise<void> }} jsonStore - JSON file store bound to the data directory.
- * @param {{ stockLedger: object, eventHub: object }} stockServices - Ledger committed on each order and hub that publishes stock.changed.
+ * @param {{ stockLedger: object, eventHub: object }} stockServices - Ledger committed on each order and hub that publishes stock.changed, and the notification publisher.
  * @returns {import("express").Router} Router with the /orders routes.
  */
-function createOrderRouter(jsonStore, { stockLedger, eventHub }) {
+function createOrderRouter(jsonStore, { stockLedger, eventHub, notificationPublisher }) {
   const router = express.Router();
 
   router.post("/orders", async (request, response) => {
@@ -109,6 +110,9 @@ function createOrderRouter(jsonStore, { stockLedger, eventHub }) {
       await jsonStore.writeJsonFile("stock.json", stockLedger.snapshot());
       publishStockChanges(eventHub, stockLedger, stockItems.map((item) => item.productId));
       await clearSavedCart(jsonStore, matchingUser.id);
+      await notificationPublisher.notifySafely(async () =>
+        buildOrderPlacedNotifications(newOrder, await notificationPublisher.readAdminIds()),
+      );
 
       response.status(201).json(newOrder);
     } catch (error) {

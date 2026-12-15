@@ -11,7 +11,7 @@ const NOTIFICATION_EVENT_NAME = "social-media-shell:notification";
 /**
  * Publishes a page-local notification request.
  *
- * @param {{ type: "success" | "error", title: string, message: string, durationMs?: number }} notification - Toast content and display behavior.
+ * @param {{ type: "success" | "error" | "info", title: string, message: string, durationMs?: number, link?: string, notificationId?: string }} notification - Toast content and display behavior.
  * @returns {void}
  * @sideEffects Dispatches a CustomEvent on window.
  */

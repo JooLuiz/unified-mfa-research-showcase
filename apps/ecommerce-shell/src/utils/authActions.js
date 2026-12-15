@@ -5,7 +5,7 @@ import {
   MOCK_API_BASE_URL,
 } from "./constants";
 
-const PROTECTED_ROUTE_PATHS = ["/checkout", "/account"];
+const PROTECTED_ROUTE_PATHS = ["/checkout", "/account", "/notifications"];
 const ORDER_DETAILS_ROUTE_PREFIX = "/order-details/";
 
 function isOrderDetailsRoute(pathName) {

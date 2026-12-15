@@ -166,6 +166,21 @@ react-header-mfe {
   border-left: 0.35rem solid #b42318;
 }
 
+.notification-toast--info {
+  border-left: 0.35rem solid #1d4ed8;
+}
+
+.notification-toast--clickable {
+  cursor: pointer;
+}
+
+.notification-toast-open {
+  border: 1px solid #333;
+  background: #eef2ff;
+  padding: 0.25rem 0.5rem;
+  cursor: pointer;
+}
+
 .notification-toast p {
   grid-column: 1 / -1;
   margin: 0;

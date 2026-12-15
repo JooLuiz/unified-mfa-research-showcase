@@ -37,6 +37,7 @@ module.exports = {
         login: "login@http://localhost:4311/remoteEntry.js",
         account: "account@http://localhost:4310/remoteEntry.js",
         order_details: "order_details@http://localhost:4313/remoteEntry.js",
+        notifications: "notifications@http://localhost:4314/remoteEntry.js",
       },
     }),
     new HtmlWebpackPlugin({

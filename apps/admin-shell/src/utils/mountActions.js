@@ -1,5 +1,6 @@
 import { isAuthenticated } from "./authActions";
 import { navigate } from "./navigate";
+import { attachNotificationBell } from "../notifications/serverInbox";
 
 function mountHeaderAndFooter(appState, layoutMounts) {
   const headerElement = document.createElement("react-header-mfe");
@@ -17,6 +18,7 @@ function mountHeaderAndFooter(appState, layoutMounts) {
   headerElement.addEventListener("host:logout", () => {
     window.dispatchEvent(new CustomEvent("auth:logout-request"));
   });
+  attachNotificationBell(headerElement);
   layoutMounts.headerMount.appendChild(headerElement);
 
   const footerElement = document.createElement("vue-footer-mfe");

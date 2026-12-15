@@ -26,6 +26,8 @@ const { createEventHub } = require("./infrastructure/eventHub");
 const { createStockLedger } = require("./domain/stockLedger");
 const { createStockRouter } = require("./routes/stockRoutes");
 const { createCartRouter } = require("./routes/cartRoutes");
+const { createNotificationPublisher } = require("./infrastructure/notificationPublisher");
+const { createNotificationRouter } = require("./routes/notificationRoutes");
 const { restoreCartReservations } = require("./infrastructure/restoreCartReservations");
 
 const app = express();
@@ -34,6 +36,7 @@ const dataDirectory = path.resolve(__dirname, "../data");
 const jsonStore = createJsonStore(dataDirectory);
 const sessionRegistry = createSessionRegistry();
 const eventHub = createEventHub();
+const notificationPublisher = createNotificationPublisher({ jsonStore, eventHub });
 const stockLedger = createStockLedger(require(path.join(dataDirectory, "stock.json")));
 
 app.use(cors());
@@ -51,8 +54,9 @@ app.use("/api", createCartRouter({ jsonStore, eventHub }));
 app.use("/api", createUserRouter(jsonStore));
 app.use("/api", createPostRouter(jsonStore));
 app.use("/api", createFaqRouter(jsonStore));
-app.use("/api", createOrderRouter(jsonStore, { stockLedger, eventHub }));
-app.use("/api", createOrderStatusRouter({ jsonStore, stockLedger, eventHub }));
+app.use("/api", createOrderRouter(jsonStore, { stockLedger, eventHub, notificationPublisher }));
+app.use("/api", createOrderStatusRouter({ jsonStore, stockLedger, eventHub, notificationPublisher }));
+app.use("/api", createNotificationRouter({ jsonStore, notificationPublisher }));
 app.use("/api", createExportRouter(jsonStore));
 app.use("/api", createAdminRouter(jsonStore));
 

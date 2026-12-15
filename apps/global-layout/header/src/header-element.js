@@ -42,8 +42,18 @@ function HeaderView({
   currentUserName,
   onNavigate,
   onLogout,
+  onNotificationsSlot,
 }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
+  const notificationsSlotRef = React.useCallback(
+    (slotElement) => {
+      if (slotElement && onNotificationsSlot) {
+        onNotificationsSlot(slotElement);
+      }
+    },
+    // The slot is announced once per element; the host mounts the bell into it.
+    [],
+  );
   const navigationLinks = getNavigationLinks(appType);
   const showsCartSummary = appType === "ecommerce";
 
@@ -144,6 +154,7 @@ function HeaderView({
       <div className="header-group header-right-group">
         {isAuthenticated ? (
           <>
+            <span className="header-notifications-slot" ref={notificationsSlotRef} />
             <button
               className="header-action"
               onClick={() => onNavigate("/account")}
@@ -248,6 +259,13 @@ class HeaderElement extends HTMLElement {
           this.dispatchEvent(
             new CustomEvent("host:logout", {
               bubbles: true,
+            }),
+          );
+        }}
+        onNotificationsSlot={(slotElement) => {
+          this.dispatchEvent(
+            new CustomEvent("host:notifications-slot", {
+              detail: { element: slotElement },
             }),
           );
         }}

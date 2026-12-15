@@ -22,11 +22,13 @@ import loadRemoteModules from "./utils/loadRemoteModules";
 import { navigate } from "./utils/navigate";
 import { createHeaderApp, createFooterApp } from "./utils/mountActions";
 import { mountNotificationCenter } from "./notifications/notificationCenter";
+import { openNotificationLink, syncServerInbox } from "./notifications/serverInbox";
 import {
   feedPageApp,
   postsPageApp,
   loginPageApp,
   accountPageApp,
+  notificationsPageApp,
 } from "./utils/pageApps";
 
 const appState = {
@@ -45,12 +47,14 @@ const FEED_PAGE_APP_NAME = "@social-media/feed-page";
 const POSTS_PAGE_APP_NAME = "@social-media/posts-page";
 const LOGIN_PAGE_APP_NAME = "@social-media/login-page";
 const ACCOUNT_PAGE_APP_NAME = "@social-media/account-page";
+const NOTIFICATIONS_PAGE_APP_NAME = "@social-media/notifications-page";
 
 const PAGE_APP_NAMES = [
   FEED_PAGE_APP_NAME,
   POSTS_PAGE_APP_NAME,
   LOGIN_PAGE_APP_NAME,
   ACCOUNT_PAGE_APP_NAME,
+  NOTIFICATIONS_PAGE_APP_NAME,
 ];
 
 function activeOnExactPath(targetPath) {
@@ -123,6 +127,13 @@ function registerPageApplications() {
     activeWhen: activeOnExactPath("/account"),
     customProps: { appState, domElement: pageMountElement },
   });
+
+  registerApplication({
+    name: NOTIFICATIONS_PAGE_APP_NAME,
+    app: () => Promise.resolve(notificationsPageApp),
+    activeWhen: activeOnExactPath("/notifications"),
+    customProps: { appState, domElement: pageMountElement },
+  });
 }
 
 window.addEventListener("global:renderApp", () => {
@@ -130,6 +141,7 @@ window.addEventListener("global:renderApp", () => {
 });
 
 window.addEventListener("auth:changed", () => {
+  syncServerInbox(appState);
   reloadActivePageApp();
 });
 
@@ -149,7 +161,7 @@ function applyInitialAuthGuard() {
 async function bootstrap() {
   const notificationMount = document.getElementById("notificationMount");
   if (notificationMount) {
-    mountNotificationCenter(notificationMount);
+    mountNotificationCenter(notificationMount, { onOpenLink: openNotificationLink });
   }
 
   readStoredAuth(appState);
@@ -158,6 +170,7 @@ async function bootstrap() {
     void refreshCurrentUserFromApi(appState);
   }
 
+  syncServerInbox(appState);
   applyInitialAuthGuard();
   await loadRemoteModules;
 

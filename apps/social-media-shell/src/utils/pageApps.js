@@ -5,6 +5,7 @@ import {
   renderLoginPage,
   renderAccountPage,
 } from "./renderActions";
+import { renderNotificationsPage } from "../notifications/serverInbox";
 
 function createPageApp(renderPage) {
   let cleanupFunctions = [];
@@ -50,5 +51,8 @@ const feedPageApp = createPageApp(renderFeedPage);
 const postsPageApp = createPageApp(renderPostsPage);
 const loginPageApp = createPageApp(renderLoginPage);
 const accountPageApp = createPageApp(renderAccountPage);
+const notificationsPageApp = createPageApp((_appState, domElement, _modules, cleanupFunctions) =>
+  renderNotificationsPage(domElement, cleanupFunctions),
+);
 
-export { feedPageApp, postsPageApp, loginPageApp, accountPageApp };
+export { feedPageApp, postsPageApp, loginPageApp, accountPageApp, notificationsPageApp };

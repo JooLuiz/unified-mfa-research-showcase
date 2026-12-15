@@ -5,7 +5,7 @@ const AUTH_TOKEN_STORAGE_KEY = "social-media-shell:auth-token";
 const AUTH_USER_STORAGE_KEY = "social-media-shell:auth-user";
 const POST_LOGIN_REDIRECT_STORAGE_KEY = "social-media-shell:post-login-redirect";
 
-const PROTECTED_ROUTE_PATHS = ["/account"];
+const PROTECTED_ROUTE_PATHS = ["/account", "/notifications"];
 
 export {
   MOCK_API_BASE_URL,

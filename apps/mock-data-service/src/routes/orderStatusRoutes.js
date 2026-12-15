@@ -11,6 +11,7 @@ const express = require("express");
 const { extractUserIdFromToken, isAdminUser } = require("../domain/auth");
 const { FORBIDDEN_TRANSITION, readOrderStatus, resolveTransition } = require("../domain/orderStatus");
 const { publishStockChanges } = require("./stockRoutes");
+const { buildStatusChangeNotifications } = require("../domain/notifications");
 
 /**
  * Publishes a status change to the order's customer and to every admin.
@@ -27,10 +28,10 @@ function publishOrderStatus(eventHub, order) {
 /**
  * Creates the order status router.
  *
- * @param {{ jsonStore: object, stockLedger: object, eventHub: object }} dependencies
+ * @param {{ jsonStore: object, stockLedger: object, eventHub: object, notificationPublisher: object }} dependencies
  * @returns {import("express").Router} Router with the status route.
  */
-function createOrderStatusRouter({ jsonStore, stockLedger, eventHub }) {
+function createOrderStatusRouter({ jsonStore, stockLedger, eventHub, notificationPublisher }) {
   const router = express.Router();
 
   /**
@@ -92,6 +93,9 @@ function createOrderStatusRouter({ jsonStore, stockLedger, eventHub }) {
       }
 
       publishOrderStatus(eventHub, updatedOrder);
+      await notificationPublisher.notifySafely(async () =>
+        buildStatusChangeNotifications(updatedOrder, await notificationPublisher.readAdminIds()),
+      );
       response.json(updatedOrder);
     } catch (error) {
       response.status(500).json({ message: "Unable to change order status", details: error.message });

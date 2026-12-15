@@ -11,6 +11,11 @@ import {
 
 import loadRemoteModules from "./utils/loadRemoteModules";
 import { mountNotificationCenter } from "./notifications/notificationCenter";
+import {
+  openNotificationLink,
+  renderNotificationsPage,
+  syncServerInbox,
+} from "./notifications/serverInbox";
 import { mountHeaderAndFooter } from "./utils/mountActions";
 import { navigate } from "./utils/navigate";
 import { notify } from "./notifications/notificationBus";
@@ -99,6 +104,7 @@ async function renderApp() {
 
   const layoutMounts = baseLayout();
   mountHeaderAndFooter(appState, layoutMounts);
+  syncServerInbox(appState);
 
   if (pathName === "/login") {
     await renderLoginPage(appState, layoutMounts.pageMount, modules, activeCleanupFunctions);
@@ -128,6 +134,11 @@ async function renderApp() {
 
   if (pathName === "/posts") {
     await renderPostsPage(appState, layoutMounts.pageMount);
+    return;
+  }
+
+  if (pathName === "/notifications") {
+    await renderNotificationsPage(layoutMounts.pageMount, activeCleanupFunctions);
     return;
   }
 
@@ -171,7 +182,7 @@ window.addEventListener("auth:logout-request", () => {
 async function bootstrap() {
   const notificationMount = document.getElementById("notificationMount");
   if (notificationMount) {
-    mountNotificationCenter(notificationMount);
+    mountNotificationCenter(notificationMount, { onOpenLink: openNotificationLink });
   }
 
   readStoredAuth(appState);
