@@ -56,7 +56,12 @@ function PostLikeButton({ post, currentUserId, apiBaseUrl, onLike }) {
 
   const className = liked ? "post-card-action post-card-action-liked" : "post-card-action";
   return (
-    <span className="post-card-like" title={disabledReason || undefined}>
+    // The span stops the click so liking (or clicking a disabled button) never opens the post.
+    <span
+      className="post-card-like"
+      title={disabledReason || undefined}
+      onClick={(event) => event.stopPropagation()}
+    >
       <button
         type="button"
         className={className}

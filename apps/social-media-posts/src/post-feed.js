@@ -3,7 +3,16 @@ import { createRoot } from "react-dom/client";
 import { PostCardView } from "./PostCardView";
 import "./styles.css";
 
-function PostFeedView({ posts, title, layoutMode, currentUserId, apiBaseUrl, onLike, onAuthorClick }) {
+function PostFeedView({
+  posts,
+  title,
+  layoutMode,
+  currentUserId,
+  apiBaseUrl,
+  onLike,
+  onAuthorClick,
+  onPostClick,
+}) {
   if (!Array.isArray(posts) || posts.length === 0) {
     return (
       <section className="post-feed-shell">
@@ -30,6 +39,7 @@ function PostFeedView({ posts, title, layoutMode, currentUserId, apiBaseUrl, onL
             apiBaseUrl={apiBaseUrl}
             onLike={onLike}
             onAuthorClick={onAuthorClick}
+            onPostClick={onPostClick}
           />
         ))}
       </div>
@@ -42,7 +52,8 @@ function PostFeedView({ posts, title, layoutMode, currentUserId, apiBaseUrl, onL
  *
  * @param {HTMLElement} containerElement - Mount target.
  * @param {{ posts: object[], title?: string, layoutMode?: string, currentUserId?: string|null,
- *   apiBaseUrl?: string, onLike?: (postId: string) => Promise<object>, onAuthorClick?: Function }} props
+ *   apiBaseUrl?: string, onLike?: (postId: string) => Promise<object>, onAuthorClick?: Function,
+ *   onPostClick?: (postId: string) => void }} props
  * @returns {() => void} Unmounts the feed.
  */
 export function mountPostFeed(containerElement, props) {
@@ -56,6 +67,7 @@ export function mountPostFeed(containerElement, props) {
       apiBaseUrl={props.apiBaseUrl}
       onLike={props.onLike}
       onAuthorClick={props.onAuthorClick}
+      onPostClick={props.onPostClick}
     />,
   );
 
