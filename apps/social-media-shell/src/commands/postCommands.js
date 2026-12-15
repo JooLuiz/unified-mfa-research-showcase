@@ -36,7 +36,9 @@ async function persistNewPost(appState, postPayload) {
       },
       body: JSON.stringify(postPayload),
     });
-    appState.posts = [createdPost, ...appState.posts];
+    if (!appState.posts.some((post) => post.id === createdPost.id)) {
+      appState.posts = [createdPost, ...appState.posts];
+    }
     return { ok: true, post: createdPost };
   } catch (error) {
     console.warn("persistNewPost - error");

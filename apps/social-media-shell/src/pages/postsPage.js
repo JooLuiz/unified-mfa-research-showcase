@@ -1,6 +1,7 @@
 /**
  * Renders the community posts route.
  * Role: Composes the new-post entry point, grouped post feeds, and interleaved promotional banners.
+ *   The post list re-renders on its own when posts arrive live; the new-post form is kept.
  * Not in this file: Post persistence (src/commands/postCommands.js) or trending selection (src/pages/feedPage.js).
  * Key dependencies: Ecommerce shell base URL for banner redirects; src/notifications/notificationBus.js.
  * See also: src/utils/renderActions.js (public barrel).
@@ -15,6 +16,7 @@ import { ECOMMERCE_SHELL_BASE_URL } from "../utils/constants";
 import { notify } from "../notifications/notificationBus";
 import { persistNewPost } from "../commands/postCommands";
 import { buildPostFeedProps } from "../utils/postFeedProps";
+import { keepPostSectionLive } from "../live/postsLive";
 
 const POSTS_PER_BANNER_GROUP = 4;
 
@@ -98,6 +100,60 @@ function mountLoginPromptForNewPost(containerElement) {
 }
 
 /**
+ * Renders the post groups with banners between them.
+ *
+ * @param {object} appState - Shell state holding posts and banners.
+ * @param {HTMLElement} postsListMount - List container (emptied first).
+ * @param {object} modules - Loaded remote module mount functions.
+ * @returns {Array<() => void>} Cleanups for the mounted feeds and banners.
+ */
+function renderPostsList(appState, postsListMount, modules) {
+  postsListMount.innerHTML = "";
+  const listCleanups = [];
+  const allPosts = appState.posts || [];
+  const banners = appState.banners || [];
+
+  for (let groupIndex = 0; groupIndex < allPosts.length; groupIndex += POSTS_PER_BANNER_GROUP) {
+    const postsGroup = allPosts.slice(groupIndex, groupIndex + POSTS_PER_BANNER_GROUP);
+
+    const groupContainer = document.createElement("div");
+    groupContainer.className = "posts-group";
+    postsListMount.appendChild(groupContainer);
+
+    listCleanups.push(
+      modules.mountPostFeed(groupContainer, {
+        title: groupIndex === 0 ? "Latest Posts" : "More Posts",
+        posts: postsGroup,
+        ...buildPostFeedProps(appState),
+      }),
+    );
+
+    const hasMorePostsAfterGroup =
+      groupIndex + POSTS_PER_BANNER_GROUP < allPosts.length;
+    if (!hasMorePostsAfterGroup) {
+      continue;
+    }
+
+    const bannerIndex = Math.floor(groupIndex / POSTS_PER_BANNER_GROUP) % banners.length;
+    const banner = banners[bannerIndex];
+    if (!banner) {
+      continue;
+    }
+
+    const bannerContainer = document.createElement("div");
+    bannerContainer.className = "posts-banner-slot";
+    postsListMount.appendChild(bannerContainer);
+    listCleanups.push(
+      modules.mountPromotionalBanner(bannerContainer, {
+        banner,
+        onApplyPromotion: () => redirectToEcommerceForBanner(banner),
+      }),
+    );
+  }
+  return listCleanups;
+}
+
+/**
  * Renders the posts page with the new-post entry point and banner-interleaved post groups.
  *
  * @param {object} appState - Shell state holding session, posts, and banners.
@@ -129,46 +185,9 @@ async function renderPostsPage(appState, pageMount, modules, activeCleanupFuncti
     activeCleanupFunctions.push(mountLoginPromptForNewPost(newPostMount));
   }
 
-  const allPosts = appState.posts || [];
-  const banners = appState.banners || [];
-
-  for (let groupIndex = 0; groupIndex < allPosts.length; groupIndex += POSTS_PER_BANNER_GROUP) {
-    const postsGroup = allPosts.slice(groupIndex, groupIndex + POSTS_PER_BANNER_GROUP);
-
-    const groupContainer = document.createElement("div");
-    groupContainer.className = "posts-group";
-    postsListMount.appendChild(groupContainer);
-
-    activeCleanupFunctions.push(
-      modules.mountPostFeed(groupContainer, {
-        title: groupIndex === 0 ? "Latest Posts" : "More Posts",
-        posts: postsGroup,
-        ...buildPostFeedProps(appState),
-      }),
-    );
-
-    const hasMorePostsAfterGroup =
-      groupIndex + POSTS_PER_BANNER_GROUP < allPosts.length;
-    if (!hasMorePostsAfterGroup) {
-      continue;
-    }
-
-    const bannerIndex = Math.floor(groupIndex / POSTS_PER_BANNER_GROUP) % banners.length;
-    const banner = banners[bannerIndex];
-    if (!banner) {
-      continue;
-    }
-
-    const bannerContainer = document.createElement("div");
-    bannerContainer.className = "posts-banner-slot";
-    postsListMount.appendChild(bannerContainer);
-    activeCleanupFunctions.push(
-      modules.mountPromotionalBanner(bannerContainer, {
-        banner,
-        onApplyPromotion: () => redirectToEcommerceForBanner(banner),
-      }),
-    );
-  }
+  keepPostSectionLive(activeCleanupFunctions, () =>
+    renderPostsList(appState, postsListMount, modules),
+  );
 }
 
 export { renderPostsPage };

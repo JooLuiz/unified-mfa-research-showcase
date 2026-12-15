@@ -1,8 +1,10 @@
 /**
  * Renders the all-orders table route for the admin shell.
- * Role: Loads every order via the admin API and renders a table whose rows open the order.
+ * Role: Loads every order via the admin API and renders a table whose rows open the order,
+ *   kept live by new orders and status changes.
  * Not in this file: Auth guard (main.js) or order status changes (order-details MFE).
- * Key dependencies: src/utils/fetchJson.js; src/notifications/notificationBus.js.
+ * Key dependencies: src/utils/fetchJson.js; src/notifications/notificationBus.js;
+ *   src/live/adminLiveEvents.js.
  * See also: src/utils/renderActions.js (public barrel).
  */
 
@@ -10,6 +12,7 @@ import fetchJson from "../utils/fetchJson";
 import { MOCK_API_BASE_URL } from "../utils/constants";
 import { notify } from "../notifications/notificationBus";
 import { navigate } from "../utils/navigate";
+import { watchAdminEvents } from "../live/adminLiveEvents";
 
 function formatCurrency(value) {
   return new Intl.NumberFormat("en-US", {
@@ -66,15 +69,59 @@ function getOrderTotalAmount(orderRecord) {
     : 0;
 }
 
+function buildOrderRow(orderRecord) {
+  const customerName =
+    orderRecord.customer?.fullName || orderRecord.customer?.username || "Unknown customer";
+  const itemCount = (orderRecord.items || []).reduce(
+    (accumulator, orderItem) => accumulator + (orderItem.quantity || 0),
+    0,
+  );
+  return `
+    <tr class="admin-row-link" data-order-id="${escapeAttribute(orderRecord.id)}" tabindex="0">
+      <td>${orderRecord.id}</td>
+      <td>${customerName}</td>
+      <td>${formatDate(orderRecord.placedAt)}</td>
+      <td>${STATUS_LABELS[orderRecord.status] || STATUS_LABELS.placed}</td>
+      <td>${itemCount}</td>
+      <td class="admin-cell-number">${formatCurrency(getOrderTotalAmount(orderRecord))}</td>
+    </tr>
+  `;
+}
+
+function renderOrdersTable(tableMount, ordersPayload) {
+  if (ordersPayload.items.length === 0) {
+    tableMount.innerHTML = `<p class="admin-empty">No orders found.</p>`;
+    return;
+  }
+  tableMount.innerHTML = `
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Order</th>
+          <th>Customer</th>
+          <th>Placed At</th>
+          <th>Status</th>
+          <th>Items</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>${ordersPayload.items.map(buildOrderRow).join("")}</tbody>
+    </table>
+  `;
+}
+
 /**
- * Renders the orders page with a table of all users' orders.
+ * Renders the orders page with a table of all users' orders, read again on each new order,
+ * status change, or reconnect.
  *
  * @param {object} appState - Shell state holding the auth session.
  * @param {HTMLElement} pageMount - Route container element.
+ * @param {Array<() => void>} [cleanupFunctions] - Page cleanups run on the next render.
  * @returns {Promise<void>}
- * @sideEffects Fetches admin orders and renders the table; on failure shows an inline error and a toast.
+ * @sideEffects Fetches admin orders and renders the table; a failed first load shows an inline
+ *   error and a toast, a failed live refresh keeps the current table.
  */
-async function renderOrdersPage(appState, pageMount) {
+async function renderOrdersPage(appState, pageMount, cleanupFunctions = []) {
   pageMount.innerHTML = `
     <section class="admin-table-page">
       <h2>All Orders</h2>
@@ -84,66 +131,48 @@ async function renderOrdersPage(appState, pageMount) {
     </section>
   `;
   const tableMount = pageMount.querySelector("#ordersTableMount");
+  bindOrderRowNavigation(tableMount);
+  let disposed = false;
+  let latestRequestId = 0;
+  const isCurrent = (requestId) => !disposed && requestId === latestRequestId;
 
-  try {
-    const ordersPayload = await fetchJson(`${MOCK_API_BASE_URL}/admin/orders`, {
-      headers: { Authorization: `Bearer ${appState.authToken}` },
-    });
-
-    if (ordersPayload.items.length === 0) {
-      tableMount.innerHTML = `<p class="admin-empty">No orders found.</p>`;
-      return;
+  async function loadAndRender(isFirstLoad) {
+    const requestId = ++latestRequestId;
+    try {
+      const ordersPayload = await fetchJson(`${MOCK_API_BASE_URL}/admin/orders`, {
+        headers: { Authorization: `Bearer ${appState.authToken}` },
+      });
+      if (isCurrent(requestId)) {
+        renderOrdersTable(tableMount, ordersPayload);
+      }
+    } catch (error) {
+      if (!isCurrent(requestId)) {
+        return;
+      }
+      if (!isFirstLoad) {
+        console.warn("Orders live refresh failed", error);
+        return;
+      }
+      tableMount.innerHTML = `<p class="admin-error">Unable to load orders.</p>`;
+      notify({
+        type: "error",
+        title: "Orders unavailable",
+        message: "Unable to load all orders.",
+      });
     }
-
-    const tableRows = ordersPayload.items
-      .map((orderRecord) => {
-        const customerName =
-          orderRecord.customer?.fullName ||
-          orderRecord.customer?.username ||
-          "Unknown customer";
-        const itemCount = (orderRecord.items || []).reduce(
-          (accumulator, orderItem) => accumulator + (orderItem.quantity || 0),
-          0,
-        );
-        return `
-          <tr class="admin-row-link" data-order-id="${escapeAttribute(orderRecord.id)}" tabindex="0">
-            <td>${orderRecord.id}</td>
-            <td>${customerName}</td>
-            <td>${formatDate(orderRecord.placedAt)}</td>
-            <td>${STATUS_LABELS[orderRecord.status] || STATUS_LABELS.placed}</td>
-            <td>${itemCount}</td>
-            <td class="admin-cell-number">${formatCurrency(
-              getOrderTotalAmount(orderRecord),
-            )}</td>
-          </tr>
-        `;
-      })
-      .join("");
-
-    tableMount.innerHTML = `
-      <table class="admin-table">
-        <thead>
-          <tr>
-            <th>Order</th>
-            <th>Customer</th>
-            <th>Placed At</th>
-            <th>Status</th>
-            <th>Items</th>
-            <th>Total</th>
-          </tr>
-        </thead>
-        <tbody>${tableRows}</tbody>
-      </table>
-    `;
-    bindOrderRowNavigation(tableMount);
-  } catch (error) {
-    tableMount.innerHTML = `<p class="admin-error">Unable to load orders.</p>`;
-    notify({
-      type: "error",
-      title: "Orders unavailable",
-      message: "Unable to load all orders.",
-    });
   }
+
+  cleanupFunctions.push(
+    watchAdminEvents({
+      authToken: appState.authToken,
+      eventNames: ["order.created", "order.status-changed"],
+      onChange: () => void loadAndRender(false),
+    }),
+    () => {
+      disposed = true;
+    },
+  );
+  await loadAndRender(true);
 }
 
 export { renderOrdersPage };

@@ -53,7 +53,7 @@ app.use("/api", createEventRouter({ jsonStore, sessionRegistry, eventHub }));
 app.use("/api", createStockRouter({ stockLedger, eventHub, sessionRegistry }));
 app.use("/api", createCartRouter({ jsonStore, eventHub }));
 app.use("/api", createUserRouter(jsonStore));
-app.use("/api", createPostRouter(jsonStore));
+app.use("/api", createPostRouter(jsonStore, { eventHub }));
 app.use("/api", createPostLikeRouter({ jsonStore, eventHub, notificationPublisher }));
 app.use("/api", createFaqRouter(jsonStore));
 app.use("/api", createOrderRouter(jsonStore, { stockLedger, eventHub, notificationPublisher }));

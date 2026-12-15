@@ -1,8 +1,9 @@
 /**
  * Serves post routes for the mock data service.
- * Role: Handles GET /posts, GET /posts/:id and POST /posts, mounted at /api.
+ * Role: Handles GET /posts, GET /posts/:id and POST /posts, mounted at /api, and publishes
+ *   post.created on the public `posts` channel.
  * Not in this file: Token helpers (src/domain/auth.js) or id generation (src/domain/identifiers.js).
- * Key dependencies: posts.json and users.json via the JSON store.
+ * Key dependencies: posts.json and users.json via the JSON store, the event hub.
  * See also: src/server.js.
  */
 
@@ -10,6 +11,9 @@ const express = require("express");
 const { buildPublicUser, extractUserIdFromToken } = require("../domain/auth");
 const { generateIdentifier } = require("../domain/identifiers");
 const { toPublicPost } = require("../domain/postLikes");
+
+const POSTS_CHANNEL = "posts";
+const POST_CREATED_EVENT = "post.created";
 
 /**
  * Maps user ids to public user records.
@@ -28,9 +32,10 @@ function buildPublicUsersById(usersData) {
  * Creates the post router.
  *
  * @param {{ readJsonFile: (fileName: string) => Promise<any>, writeJsonFile: (fileName: string, data: any) => Promise<void> }} jsonStore - JSON file store bound to the data directory.
+ * @param {{ eventHub: { publish: Function } }} services - Hub that publishes post.created.
  * @returns {import("express").Router} Router with the /posts routes.
  */
-function createPostRouter(jsonStore) {
+function createPostRouter(jsonStore, { eventHub }) {
   const router = express.Router();
 
   router.get("/posts", async (request, response) => {
@@ -120,7 +125,13 @@ function createPostRouter(jsonStore) {
       const updatedPosts = [newPost, ...postsData];
       await jsonStore.writeJsonFile("posts.json", updatedPosts);
 
-      response.status(201).json(toPublicPost(newPost, buildPublicUser(matchingUser), matchingUser.id));
+      const author = buildPublicUser(matchingUser);
+      eventHub.publish({
+        channel: POSTS_CHANNEL,
+        event: POST_CREATED_EVENT,
+        data: toPublicPost(newPost, author, null),
+      });
+      response.status(201).json(toPublicPost(newPost, author, matchingUser.id));
     } catch (error) {
       response.status(500).json({
         message: "Unable to create post",
@@ -132,4 +143,4 @@ function createPostRouter(jsonStore) {
   return router;
 }
 
-module.exports = { createPostRouter };
+module.exports = { createPostRouter, POSTS_CHANNEL, POST_CREATED_EVENT };

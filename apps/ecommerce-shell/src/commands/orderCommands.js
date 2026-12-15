@@ -8,6 +8,7 @@
 
 import { MOCK_API_BASE_URL } from "../utils/constants";
 import fetchJson from "../utils/fetchJson";
+import { TAB_ID } from "../utils/cartSync";
 
 /**
  * Persists an order before checkout clears local cart state.
@@ -15,7 +16,8 @@ import fetchJson from "../utils/fetchJson";
  * @param {object} appState - Shell state containing the authenticated session.
  * @param {object} orderPayload - Order values accepted by the order endpoint.
  * @returns {Promise<{ ok: boolean }>} Whether the server accepted the order.
- * @sideEffects Performs the HTTP order command.
+ * @sideEffects Performs the HTTP order command. Sends this tab's id so the tab skips the
+ *   empty-cart event the order publishes.
  */
 async function persistOrder(appState, orderPayload) {
   if (!appState.authToken) {
@@ -28,7 +30,7 @@ async function persistOrder(appState, orderPayload) {
         "Content-Type": "application/json",
         Authorization: `Bearer ${appState.authToken}`,
       },
-      body: JSON.stringify(orderPayload),
+      body: JSON.stringify({ ...orderPayload, sourceTabId: TAB_ID }),
     });
     return { ok: true };
   } catch (error) {

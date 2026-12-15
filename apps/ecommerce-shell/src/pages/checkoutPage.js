@@ -1,6 +1,7 @@
 /**
  * Renders the checkout and order-placed routes.
  * Role: Composes checkout item, summary, and coupon mounts and owns the place-order flow outcome.
+ *   Carts from other tabs remount only the summary, so the coupon input is kept.
  * Not in this file: Order HTTP details (src/commands/orderCommands.js) or cart storage (src/utils/cartActions.js).
  * Key dependencies: Mock data service via src/commands/orderCommands.js; src/notifications/notificationBus.js.
  * See also: src/utils/renderActions.js (public barrel).
@@ -20,6 +21,86 @@ import {
 import { MOCK_API_BASE_URL } from "../utils/constants";
 import { notify } from "../notifications/notificationBus";
 import { persistOrder } from "../commands/orderCommands";
+
+/**
+ * Mounts the order summary for the current cart and coupon; placing the order clears the cart.
+ *
+ * @param {object} appState - Shell state holding cart, coupon, products, and session.
+ * @param {HTMLElement} checkoutSummaryMount - Summary container.
+ * @param {object} modules - Loaded remote module mount functions.
+ * @returns {() => void} Unmounts the summary.
+ */
+function mountSummaryForCart(appState, checkoutSummaryMount, modules) {
+  const subtotal = getCartTotalValue(appState);
+  const discountPercentage = appState.appliedCoupon?.discountPercentage || 0;
+  const discountAmount = subtotal * (discountPercentage / 100);
+
+  return modules.mountCheckoutSummary(checkoutSummaryMount, {
+    subtotal,
+    discountAmount,
+    onPlaceOrder: async () => {
+      const orderItems = appState.cartItems.map((cartItem) => {
+        const product = appState.productsById[cartItem.productId];
+        return {
+          productId: cartItem.productId,
+          name: product?.name || cartItem.productId,
+          quantity: cartItem.quantity,
+          unitPrice: product?.price || 0,
+        };
+      });
+      const totalAmount = subtotal - discountAmount;
+
+      const orderResult = await persistOrder(appState, {
+        items: orderItems,
+        subtotal,
+        discountAmount,
+        totalAmount,
+        appliedCoupon: appState.appliedCoupon,
+        shippingAddress: appState.currentUser?.address || null,
+      });
+
+      if (!orderResult.ok) {
+        notify({
+          type: "error",
+          title: "Order not placed",
+          message: "Your cart is still available. Please try again.",
+        });
+        return;
+      }
+
+      appState.cartItems = [];
+      appState.appliedCoupon = null;
+      window.dispatchEvent(new CustomEvent("cart:updateGlobalCart"));
+      notify({
+        type: "success",
+        title: "Order placed",
+        message: "Your order has been created successfully.",
+      });
+      navigate("/order-placed");
+    },
+  });
+}
+
+/**
+ * Follows carts applied from other tabs: re-renders when the page switches between empty and
+ * filled, otherwise remounts only the summary (items update themselves; the coupon input stays).
+ *
+ * @param {object} appState - Shell state.
+ * @param {Array<() => void>} activeCleanupFunctions - Cleanup registry for the current route.
+ * @param {(() => void) | null} remountSummary - Remounts the summary, or null on the empty page.
+ */
+function followRemoteCarts(appState, activeCleanupFunctions, remountSummary) {
+  const wasEmpty = appState.cartItems.length === 0;
+  const handleRemoteCart = () => {
+    if ((appState.cartItems.length === 0) !== wasEmpty || !remountSummary) {
+      window.dispatchEvent(new CustomEvent("global:renderApp"));
+      return;
+    }
+    remountSummary();
+  };
+  window.addEventListener("cart:remote-applied", handleRemoteCart);
+  activeCleanupFunctions.push(() => window.removeEventListener("cart:remote-applied", handleRemoteCart));
+}
 
 /**
  * Renders checkout, awaiting order persistence before clearing the cart or navigating.
@@ -46,6 +127,7 @@ async function renderCheckoutPage(appState, pageMount, modules, activeCleanupFun
         onGoShopping: () => navigate("/products"),
       }),
     );
+    followRemoteCarts(appState, activeCleanupFunctions, null);
     return;
   }
 
@@ -63,9 +145,12 @@ async function renderCheckoutPage(appState, pageMount, modules, activeCleanupFun
   const checkoutSummaryMount = pageMount.querySelector("#checkoutSummaryMount");
   const applyCouponMount = pageMount.querySelector("#applyCouponMount");
 
-  const subtotal = getCartTotalValue(appState);
-  const discountPercentage = appState.appliedCoupon?.discountPercentage || 0;
-  const discountAmount = subtotal * (discountPercentage / 100);
+  let unmountSummary = mountSummaryForCart(appState, checkoutSummaryMount, modules);
+  activeCleanupFunctions.push(() => unmountSummary());
+  followRemoteCarts(appState, activeCleanupFunctions, () => {
+    unmountSummary();
+    unmountSummary = mountSummaryForCart(appState, checkoutSummaryMount, modules);
+  });
 
   activeCleanupFunctions.push(
     modules.mountCheckoutItems(checkoutItemsMount, {
@@ -78,53 +163,6 @@ async function renderCheckoutPage(appState, pageMount, modules, activeCleanupFun
       onRemoveItem: async (productId) => {
         await removeFromCart(appState, productId);
         window.dispatchEvent(new CustomEvent("global:renderApp"));
-      },
-    }),
-  );
-
-  activeCleanupFunctions.push(
-    modules.mountCheckoutSummary(checkoutSummaryMount, {
-      subtotal,
-      discountAmount,
-      onPlaceOrder: async () => {
-        const orderItems = appState.cartItems.map((cartItem) => {
-          const product = appState.productsById[cartItem.productId];
-          return {
-            productId: cartItem.productId,
-            name: product?.name || cartItem.productId,
-            quantity: cartItem.quantity,
-            unitPrice: product?.price || 0,
-          };
-        });
-        const totalAmount = subtotal - discountAmount;
-
-        const orderResult = await persistOrder(appState, {
-          items: orderItems,
-          subtotal,
-          discountAmount,
-          totalAmount,
-          appliedCoupon: appState.appliedCoupon,
-          shippingAddress: appState.currentUser?.address || null,
-        });
-
-        if (!orderResult.ok) {
-          notify({
-            type: "error",
-            title: "Order not placed",
-            message: "Your cart is still available. Please try again.",
-          });
-          return;
-        }
-
-        appState.cartItems = [];
-        appState.appliedCoupon = null;
-        window.dispatchEvent(new CustomEvent("cart:updateGlobalCart"));
-        notify({
-          type: "success",
-          title: "Order placed",
-          message: "Your order has been created successfully.",
-        });
-        navigate("/order-placed");
       },
     }),
   );

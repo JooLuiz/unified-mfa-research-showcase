@@ -32,6 +32,7 @@ import {
   singlePostPageApp,
 } from "./utils/pageApps";
 import { readSinglePostId } from "./pages/singlePostPage";
+import { startPostsLive } from "./live/postsLive";
 
 const appState = {
   posts: [],
@@ -182,6 +183,7 @@ async function bootstrap() {
   }
 
   syncServerInbox(appState);
+  startPostsLive(appState);
   applyInitialAuthGuard();
   await loadRemoteModules;
 

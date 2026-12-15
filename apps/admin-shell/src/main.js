@@ -112,12 +112,12 @@ async function renderApp() {
   }
 
   if (pathName === "/") {
-    await renderDashboardPage(appState, layoutMounts.pageMount);
+    await renderDashboardPage(appState, layoutMounts.pageMount, activeCleanupFunctions);
     return;
   }
 
   if (pathName === "/orders") {
-    await renderOrdersPage(appState, layoutMounts.pageMount);
+    await renderOrdersPage(appState, layoutMounts.pageMount, activeCleanupFunctions);
     return;
   }
 
@@ -133,7 +133,7 @@ async function renderApp() {
   }
 
   if (pathName === "/posts") {
-    await renderPostsPage(appState, layoutMounts.pageMount);
+    await renderPostsPage(appState, layoutMounts.pageMount, activeCleanupFunctions);
     return;
   }
 

@@ -1,6 +1,7 @@
 /**
  * Serves order routes for the mock data service.
  * Role: Handles POST /orders, GET /orders, and GET /orders/:orderId, mounted at /api.
+ *   A new order publishes order.created to admins and an empty cart.changed to its owner.
  * Not in this file: Status changes (src/routes/orderStatusRoutes.js), token helpers (src/domain/auth.js) or id generation (src/domain/identifiers.js).
  * Key dependencies: orders.json and users.json via the JSON store.
  * See also: src/server.js.
@@ -13,7 +14,7 @@ const { INSUFFICIENT_STOCK } = require("../domain/stockLedger");
 const { DEFAULT_ORDER_STATUS, normalizeOrderItems, readOrderStatus } = require("../domain/orderStatus");
 const { publishStockChanges } = require("./stockRoutes");
 const { buildOrderPlacedNotifications } = require("../domain/notifications");
-const { clearSavedCart } = require("./cartRoutes");
+const { clearSavedCart, normalizeSourceTabId } = require("./cartRoutes");
 
 /**
  * Puts back the units of an order that could not be saved and re-holds the saved cart.
@@ -109,7 +110,24 @@ function createOrderRouter(jsonStore, { stockLedger, eventHub, notificationPubli
 
       await jsonStore.writeJsonFile("stock.json", stockLedger.snapshot());
       publishStockChanges(eventHub, stockLedger, stockItems.map((item) => item.productId));
-      await clearSavedCart(jsonStore, matchingUser.id);
+      await clearSavedCart(
+        jsonStore,
+        eventHub,
+        matchingUser.id,
+        normalizeSourceTabId(orderPayload.sourceTabId),
+      );
+      eventHub.publish({
+        channel: "orders",
+        event: "order.created",
+        role: "admin",
+        data: {
+          id: newOrder.id,
+          userId: newOrder.userId,
+          placedAt: newOrder.placedAt,
+          status: newOrder.status,
+          totalAmount: newOrder.totalAmount,
+        },
+      });
       await notificationPublisher.notifySafely(async () =>
         buildOrderPlacedNotifications(newOrder, await notificationPublisher.readAdminIds()),
       );

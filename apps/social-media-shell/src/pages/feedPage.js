@@ -1,6 +1,7 @@
 /**
  * Renders the social feed route.
  * Role: Composes the trending posts feed with the featured-products showcase web component.
+ *   The trending feed re-renders after a live reload (a new post has no likes, so it cannot trend).
  * Not in this file: Post creation (src/pages/postsPage.js) or post persistence (src/commands/postCommands.js).
  * Key dependencies: angular-product-showcase custom element; ecommerce shell base URL for product redirects.
  * See also: src/utils/renderActions.js (public barrel).
@@ -8,6 +9,7 @@
 
 import { ECOMMERCE_SHELL_BASE_URL } from "../utils/constants";
 import { buildPostFeedProps } from "../utils/postFeedProps";
+import { keepPostSectionLive } from "../live/postsLive";
 
 const TRENDING_LIKES_THRESHOLD = 100;
 
@@ -33,16 +35,14 @@ async function renderFeedPage(appState, pageMount, modules, activeCleanupFunctio
 
   const trendingPostsMount = pageMount.querySelector("#trendingPostsMount");
 
-  const trendingPosts = getTrendingPosts(appState.posts);
-
-  activeCleanupFunctions.push(
+  keepPostSectionLive(activeCleanupFunctions, () => [
     modules.mountPostFeed(trendingPostsMount, {
       title: "Trending Posts",
       layoutMode: "grid",
-      posts: trendingPosts,
+      posts: getTrendingPosts(appState.posts),
       ...buildPostFeedProps(appState),
     }),
-  );
+  ], { reasons: ["reloaded"] });
 
   const firstShowcase = appState.showcases[0];
   const showcaseProducts = (firstShowcase?.productIds || [])

@@ -1,9 +1,10 @@
 /**
  * Cart changes for the ecommerce shell.
  * Role: Applies every cart change through a stock reservation, then persists the cart
- * (server for users, localStorage for visitors) and owns the cart toasts.
+ * (server for users, localStorage for visitors), shares it with the other tabs, and owns the cart toasts.
  * Not in this file: Cart math (src/utils/cartActions.js) or HTTP details (src/commands/).
- * Key dependencies: src/commands/stockCommands.js, src/commands/cartCommands.js.
+ * Key dependencies: src/commands/stockCommands.js, src/commands/cartCommands.js,
+ *   src/utils/cartQueue.js, src/utils/cartSync.js.
  * See also: src/main.js (add-to-cart), src/pages/checkoutPage.js, src/pages/authenticationPages.js.
  */
 
@@ -11,43 +12,34 @@ import { reserveStock, claimVisitorReservations } from "../commands/stockCommand
 import { fetchSavedCart, saveCart } from "../commands/cartCommands";
 import { readVisitorCart, writeVisitorCart, clearVisitorCart } from "./visitorSession";
 import { notify } from "../notifications/notificationBus";
-
-function publishCart(appState) {
-  window.__APP_SHELL_CART__ = appState.cartItems;
-  window.dispatchEvent(new CustomEvent("cart:updateGlobalCart"));
-}
+import { runInCartQueue, publishCart } from "./cartQueue";
+import { rememberCartVersion, isOlderCartVersion, shareSavedCart } from "./cartSync";
 
 /**
- * Saves the cart where it belongs: the server when logged in, localStorage otherwise.
+ * Saves the cart where it belongs (the server when logged in, localStorage otherwise) and
+ * shares the saved version with the other tabs of this browser.
  *
  * @param {object} appState - Shell state.
  * @returns {Promise<void>}
  */
 async function persistCart(appState) {
   if (appState.authToken) {
-    await saveCart(appState);
-  } else {
-    writeVisitorCart(appState.cartItems);
+    const savedCart = await saveCart(appState);
+    if (savedCart) {
+      shareSavedCart(appState, savedCart);
+    }
+    return;
   }
+  writeVisitorCart(appState.cartItems);
+  shareSavedCart(appState, {
+    items: appState.cartItems,
+    appliedCoupon: null,
+    updatedAt: new Date().toISOString(),
+  });
 }
 
 function currentQuantity(appState, productId) {
   return appState.cartItems.find((item) => item.productId === productId)?.quantity || 0;
-}
-
-let cartQueue = Promise.resolve();
-
-/**
- * Runs cart changes one at a time, so each one reads the cart the previous one left.
- * A failed task does not block the next ones.
- *
- * @param {() => Promise<boolean>} task - Cart change to run.
- * @returns {Promise<boolean>} The task's result.
- */
-function runInCartQueue(task) {
-  const run = cartQueue.then(task, task);
-  cartQueue = run.catch(() => false);
-  return run;
 }
 
 async function applyQuantity(appState, productId, quantity) {
@@ -133,20 +125,29 @@ function removeFromCart(appState, productId) {
 }
 
 /**
- * Loads the starting cart: the saved server cart when logged in, else the visitor cart.
+ * Loads the starting cart (the saved server cart when logged in, else the visitor cart) in the
+ * cart queue, so carts that other tabs sent meanwhile are kept: a saved cart older than the
+ * version this tab already holds is skipped, and a failed read keeps the current cart.
  *
  * @param {object} appState - Shell state.
- * @returns {Promise<void>}
+ * @returns {Promise<boolean>} Whether the cart was loaded.
  */
-async function loadInitialCart(appState) {
-  if (appState.authToken) {
-    const savedCart = await fetchSavedCart(appState);
-    appState.cartItems = savedCart?.items || [];
-    appState.appliedCoupon = savedCart?.appliedCoupon || null;
-  } else {
-    appState.cartItems = await reReserveVisitorCart(appState, readVisitorCart());
-  }
-  publishCart(appState);
+function loadInitialCart(appState) {
+  return runInCartQueue(async () => {
+    if (appState.authToken) {
+      const savedCart = await fetchSavedCart(appState);
+      if (!savedCart || isOlderCartVersion(savedCart.updatedAt)) {
+        return false;
+      }
+      appState.cartItems = savedCart.items || [];
+      appState.appliedCoupon = savedCart.appliedCoupon || null;
+      rememberCartVersion(savedCart.updatedAt);
+    } else {
+      appState.cartItems = await reReserveVisitorCart(appState, readVisitorCart());
+    }
+    publishCart(appState);
+    return true;
+  });
 }
 
 /**

@@ -1,6 +1,7 @@
 /**
  * Renders the account route with profile, address, and own-posts sections.
- * Role: Composes the account MFE mounts and the current user's post feed.
+ * Role: Composes the account MFE mounts and the current user's post feed. The posts section
+ *   re-renders on its own when posts change live; the profile and address forms are kept.
  * Not in this file: Account HTTP updates (src/commands/accountCommands.js) or post creation (src/pages/postsPage.js).
  * Key dependencies: account/AccountProfile and account/AccountAddress remotes.
  * See also: src/utils/renderActions.js (public barrel).
@@ -15,6 +16,87 @@ import { persistAccountUpdate } from "../commands/accountCommands";
 import { requestCsvExport } from "../exports/requestCsvExport";
 import { notify } from "../notifications/notificationBus";
 import { buildPostFeedProps } from "../utils/postFeedProps";
+import { keepPostSectionLive } from "../live/postsLive";
+
+/**
+ * Renders the "My Posts" card with its export button and the user's post feed.
+ *
+ * @param {object} appState - Shell state holding the session and posts.
+ * @param {HTMLElement} accountPostsMount - Section container (replaced on each render).
+ * @param {object} modules - Loaded remote module mount functions.
+ * @returns {Array<() => void>} Cleanups for the section.
+ */
+function renderOwnPostsSection(appState, accountPostsMount, modules) {
+  const currentUserId = appState.currentUser?.id;
+  const currentUserPosts = (appState.posts || []).filter(
+    (post) => post.authorId === currentUserId,
+  );
+
+  accountPostsMount.innerHTML = `
+    <section class="account-card">
+      <header class="account-card-header">
+        <div>
+          <h2 class="account-card-title">My Posts</h2>
+          <p class="account-card-subtitle">${
+            currentUserPosts.length === 0
+              ? "You have not shared any posts yet."
+              : `${currentUserPosts.length} post${currentUserPosts.length === 1 ? "" : "s"} shared.`
+          }</p>
+        </div>
+        <button id="exportPostsButton" class="account-action-button" type="button">
+          Export CSV
+        </button>
+      </header>
+      ${currentUserPosts.length > 0 ? '<div id="accountPostsFeedMount"></div>' : ""}
+    </section>
+  `;
+  const sectionCleanups = [];
+  const exportPostsButton = accountPostsMount.querySelector("#exportPostsButton");
+  const handlePostsExport = async () => {
+    const exportResult = await requestCsvExport({
+      endpointPath: "/exports/posts.csv",
+      fileName: "my-posts.csv",
+      authToken: appState.authToken,
+    });
+    notify(
+      exportResult.ok
+        ? {
+            type: "success",
+            title: "Posts exported",
+            message: "Your posts have been downloaded as a CSV file.",
+          }
+        : {
+            type: "error",
+            title: "Post export failed",
+            message: "Your posts could not be exported. Please try again.",
+          },
+    );
+  };
+  if (exportPostsButton) {
+    exportPostsButton.addEventListener("click", handlePostsExport);
+    sectionCleanups.push(() => {
+      exportPostsButton.removeEventListener("click", handlePostsExport);
+    });
+  }
+
+  if (currentUserPosts.length === 0) {
+    return sectionCleanups;
+  }
+
+  const accountPostsFeedMount = accountPostsMount.querySelector(
+    "#accountPostsFeedMount",
+  );
+
+  sectionCleanups.push(
+    modules.mountPostFeed(accountPostsFeedMount, {
+      title: "",
+      layoutMode: "grid",
+      posts: currentUserPosts,
+      ...buildPostFeedProps(appState),
+    }),
+  );
+  return sectionCleanups;
+}
 
 /**
  * Renders the account page with profile, address, and "My Posts" sections.
@@ -74,72 +156,8 @@ async function renderAccountPage(appState, pageMount, modules, activeCleanupFunc
     }),
   );
 
-  const currentUserId = appState.currentUser?.id;
-  const currentUserPosts = (appState.posts || []).filter(
-    (post) => post.authorId === currentUserId,
-  );
-
-  accountPostsMount.innerHTML = `
-    <section class="account-card">
-      <header class="account-card-header">
-        <div>
-          <h2 class="account-card-title">My Posts</h2>
-          <p class="account-card-subtitle">${
-            currentUserPosts.length === 0
-              ? "You have not shared any posts yet."
-              : `${currentUserPosts.length} post${currentUserPosts.length === 1 ? "" : "s"} shared.`
-          }</p>
-        </div>
-        <button id="exportPostsButton" class="account-action-button" type="button">
-          Export CSV
-        </button>
-      </header>
-      ${currentUserPosts.length > 0 ? '<div id="accountPostsFeedMount"></div>' : ""}
-    </section>
-  `;
-  const exportPostsButton = accountPostsMount.querySelector("#exportPostsButton");
-  const handlePostsExport = async () => {
-    const exportResult = await requestCsvExport({
-      endpointPath: "/exports/posts.csv",
-      fileName: "my-posts.csv",
-      authToken: appState.authToken,
-    });
-    notify(
-      exportResult.ok
-        ? {
-            type: "success",
-            title: "Posts exported",
-            message: "Your posts have been downloaded as a CSV file.",
-          }
-        : {
-            type: "error",
-            title: "Post export failed",
-            message: "Your posts could not be exported. Please try again.",
-          },
-    );
-  };
-  if (exportPostsButton) {
-    exportPostsButton.addEventListener("click", handlePostsExport);
-    activeCleanupFunctions.push(() => {
-      exportPostsButton.removeEventListener("click", handlePostsExport);
-    });
-  }
-
-  if (currentUserPosts.length === 0) {
-    return;
-  }
-
-  const accountPostsFeedMount = accountPostsMount.querySelector(
-    "#accountPostsFeedMount",
-  );
-
-  activeCleanupFunctions.push(
-    modules.mountPostFeed(accountPostsFeedMount, {
-      title: "",
-      layoutMode: "grid",
-      posts: currentUserPosts,
-      ...buildPostFeedProps(appState),
-    }),
+  keepPostSectionLive(activeCleanupFunctions, () =>
+    renderOwnPostsSection(appState, accountPostsMount, modules),
   );
 }
 
