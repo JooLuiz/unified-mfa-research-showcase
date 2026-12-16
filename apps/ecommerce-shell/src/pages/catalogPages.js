@@ -8,12 +8,17 @@
 
 import { navigate } from "../utils/navigate";
 import { dispatchAddToCartEvent } from "../utils/cartActions";
-import { storePLPFilters, normalizePlpFilters } from "../utils/PLPFilterActions";
+import {
+  storePLPFilters,
+  storePLPSort,
+  normalizePlpFilters,
+} from "../utils/PLPFilterActions";
+import { normalizePlpSort } from "../utils/plpFilterQuery";
 import { MOCK_API_BASE_URL } from "../utils/constants";
 import { readPlpFiltersFromUrl, writePlpFiltersToUrl } from "../utils/plpUrlFilters";
 
 /**
- * Renders the product list page and persists filter changes back to shell state.
+ * Renders the product list page and persists filter and sort changes back to shell state and the URL.
  *
  * @param {object} appState - Shell state holding plpFilters and plpSortBy.
  * @param {HTMLElement} pageMount - Route container element.
@@ -23,7 +28,7 @@ import { readPlpFiltersFromUrl, writePlpFiltersToUrl } from "../utils/plpUrlFilt
  */
 async function renderProductListPage(appState, pageMount, modules, activeCleanupFunctions) {
   readPlpFiltersFromUrl(appState);
-  writePlpFiltersToUrl(appState.plpFilters);
+  writePlpFiltersToUrl(appState.plpFilters, appState.plpSortBy);
   pageMount.innerHTML = `<section id="plpMount"></section>`;
   const plpMount = pageMount.querySelector("#plpMount");
 
@@ -35,7 +40,12 @@ async function renderProductListPage(appState, pageMount, modules, activeCleanup
       onFiltersChange: (nextFilters) => {
         appState.plpFilters = normalizePlpFilters(nextFilters);
         storePLPFilters(appState);
-        writePlpFiltersToUrl(appState.plpFilters);
+        writePlpFiltersToUrl(appState.plpFilters, appState.plpSortBy);
+      },
+      onSortChange: (nextSortBy) => {
+        appState.plpSortBy = normalizePlpSort(nextSortBy);
+        storePLPSort(appState);
+        writePlpFiltersToUrl(appState.plpFilters, appState.plpSortBy);
       },
       onProductClick: (productId) => navigate(`/product?productId=${productId}`),
       onAddToCart: dispatchAddToCartEvent,

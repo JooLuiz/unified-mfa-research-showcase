@@ -3,7 +3,7 @@
  * Role: Composes the account MFE mounts and the current user's post feed. The posts section
  *   re-renders on its own when posts change live; the profile and address forms are kept.
  * Not in this file: Account HTTP updates (src/commands/accountCommands.js) or post creation (src/pages/postsPage.js).
- * Key dependencies: account/AccountProfile and account/AccountAddress remotes.
+ * Key dependencies: GET /api/users/me (src/commands/accountLoad.js); account/AccountProfile and account/AccountAddress remotes.
  * See also: src/utils/renderActions.js (public barrel).
  */
 
@@ -13,6 +13,7 @@ import {
   rememberPostLoginRedirect,
 } from "../utils/authActions";
 import { persistAccountUpdate } from "../commands/accountCommands";
+import { loadCurrentUser } from "../commands/accountLoad";
 import { requestCsvExport } from "../exports/requestCsvExport";
 import { notify } from "../notifications/notificationBus";
 import { buildPostFeedProps } from "../utils/postFeedProps";
@@ -146,10 +147,18 @@ async function renderAccountPage(appState, pageMount, modules, activeCleanupFunc
   const accountAddressMount = pageMount.querySelector("#accountAddressMount");
   const accountPostsMount = pageMount.querySelector("#accountPostsMount");
 
-  const [accountProfileModule, accountAddressModule] = await Promise.all([
+  let disposed = false;
+  activeCleanupFunctions.push(() => {
+    disposed = true;
+  });
+  const [, accountProfileModule, accountAddressModule] = await Promise.all([
+    loadCurrentUser(appState),
     import("account/AccountProfile"),
     import("account/AccountAddress"),
   ]);
+  if (disposed) {
+    return;
+  }
 
   activeCleanupFunctions.push(
     accountProfileModule.mountAccountProfile(accountProfileMount, {

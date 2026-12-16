@@ -1,7 +1,7 @@
 /**
  * Renders the all-posts table route for the admin shell.
- * Role: Loads every post via the admin API and renders a read-only table, kept live by new
- *   posts and like changes.
+ * Role: Loads every post via the admin API and renders a table whose rows open the post,
+ *   kept live by new posts and like changes.
  * Not in this file: Auth guard (main.js) or post mutations.
  * Key dependencies: src/utils/fetchJson.js; src/notifications/notificationBus.js;
  *   src/live/adminLiveEvents.js.
@@ -11,6 +11,7 @@
 import fetchJson from "../utils/fetchJson";
 import { MOCK_API_BASE_URL } from "../utils/constants";
 import { notify } from "../notifications/notificationBus";
+import { navigate } from "../utils/navigate";
 import { watchAdminEvents } from "../live/adminLiveEvents";
 
 const CONTENT_EXCERPT_LENGTH = 80;
@@ -32,6 +33,30 @@ function buildExcerpt(content) {
   return `${content.slice(0, CONTENT_EXCERPT_LENGTH)}…`;
 }
 
+function escapeAttribute(value) {
+  return String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+}
+
+/**
+ * Opens the post details page when a row is clicked or activated with Enter.
+ *
+ * @param {HTMLElement} tableMount - Element holding the posts table.
+ */
+function bindPostRowNavigation(tableMount) {
+  const openRow = (target) => {
+    const row = target.closest("tr[data-post-id]");
+    if (row) {
+      navigate(`/posts/${encodeURIComponent(row.dataset.postId)}`);
+    }
+  };
+  tableMount.addEventListener("click", (event) => openRow(event.target));
+  tableMount.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      openRow(event.target);
+    }
+  });
+}
+
 /**
  * Returns a safe numeric comment count from a post record.
  */
@@ -43,7 +68,7 @@ function buildPostRow(postRecord) {
   const authorName =
     postRecord.author?.fullName || postRecord.author?.username || "Unknown author";
   return `
-    <tr>
+    <tr class="admin-row-link" data-post-id="${escapeAttribute(postRecord.id)}" tabindex="0">
       <td>${authorName}</td>
       <td>${formatDate(postRecord.createdAt)}</td>
       <td>${buildExcerpt(postRecord.content)}</td>
@@ -95,6 +120,7 @@ async function renderPostsPage(appState, pageMount, cleanupFunctions = []) {
     </section>
   `;
   const tableMount = pageMount.querySelector("#postsTableMount");
+  bindPostRowNavigation(tableMount);
   let disposed = false;
   let latestRequestId = 0;
   const isCurrent = (requestId) => !disposed && requestId === latestRequestId;

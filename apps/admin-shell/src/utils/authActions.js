@@ -112,7 +112,21 @@ async function refreshCurrentUserFromApi(appState) {
   }
 }
 
+/**
+ * Replaces the cached user and persists it, without announcing an auth change.
+ * Used by the account page after GET /users/me, where an auth:changed event would re-render the page.
+ *
+ * @param {object} appState - Shell state holding the auth session.
+ * @param {object} user - Fresh user record.
+ * @returns {void}
+ */
+function replaceCurrentUser(appState, user) {
+  appState.currentUser = user;
+  persistAuth(appState);
+}
+
 export {
+  replaceCurrentUser,
   readStoredAuth,
   setAuthSession,
   clearAuthSession,

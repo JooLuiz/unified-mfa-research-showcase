@@ -25,6 +25,8 @@ import {
   renderDashboardPage,
   renderOrdersPage,
   renderPostsPage,
+  readAdminPostId,
+  renderSinglePostPage,
   renderAccountPage,
   readAdminOrderId,
   renderOrderDetailsPage,
@@ -135,6 +137,17 @@ async function renderApp() {
 
   if (pathName === "/posts") {
     await renderPostsPage(appState, layoutMounts.pageMount, activeCleanupFunctions);
+    return;
+  }
+
+  const adminPostId = readAdminPostId(pathName);
+  if (adminPostId) {
+    await renderSinglePostPage(
+      appState,
+      layoutMounts.pageMount,
+      adminPostId,
+      activeCleanupFunctions,
+    );
     return;
   }
 

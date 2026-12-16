@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parsePlpFilterQuery, buildPlpFilterQuery } from "./plpFilterQuery.js";
+import {
+  parsePlpFilterQuery,
+  parsePlpSortQuery,
+  buildPlpFilterQuery,
+  normalizePlpSort,
+} from "./plpFilterQuery.js";
 
 test("parse reads every filter key", () => {
   assert.deepEqual(
@@ -54,4 +59,35 @@ test("parse reads back what build writes", () => {
     categoryIds: ["cat-a", "cat-b"],
   };
   assert.deepEqual(parsePlpFilterQuery(buildPlpFilterQuery(filters)), filters);
+});
+
+test("parse sort returns null without sortBy", () => {
+  assert.equal(parsePlpSortQuery(""), null);
+  assert.equal(parsePlpSortQuery("?searchQuery=desk"), null);
+});
+
+test("parse sort reads supported keys and blanks unsupported ones", () => {
+  assert.equal(parsePlpSortQuery("?sortBy=price-desc"), "price-desc");
+  assert.equal(parsePlpSortQuery("?sortBy=random"), "");
+});
+
+test("normalize sort keeps only supported keys", () => {
+  assert.equal(normalizePlpSort("name-asc"), "name-asc");
+  assert.equal(normalizePlpSort(null), "");
+  assert.equal(normalizePlpSort("price"), "");
+});
+
+test("build appends a supported sort after the filters", () => {
+  assert.equal(
+    buildPlpFilterQuery({ searchQuery: "desk" }, "price-asc"),
+    "?searchQuery=desk&sortBy=price-asc",
+  );
+  assert.equal(buildPlpFilterQuery({}, "name-asc"), "?sortBy=name-asc");
+  assert.equal(buildPlpFilterQuery({}, "bogus"), "");
+});
+
+test("parse reads back filters and sort that build writes", () => {
+  const query = buildPlpFilterQuery({ categoryIds: ["cat-a"] }, "price-desc");
+  assert.deepEqual(parsePlpFilterQuery(query).categoryIds, ["cat-a"]);
+  assert.equal(parsePlpSortQuery(query), "price-desc");
 });

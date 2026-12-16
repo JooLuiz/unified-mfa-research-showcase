@@ -96,7 +96,7 @@ npm run build
 E-commerce shell (`http://localhost:4200`):
 
 - `/` - Home (Banner + Showcase + FAQ iframe).
-- `/products` - Product List Page with filters.
+- `/products` - Product List Page with filters and sorting. Active filters and sort are mirrored in the URL (`?searchQuery=&minPrice=&maxPrice=&categoryIds=a,b&sortBy=price-asc`), so the link can be shared.
 - `/promotions` - Promotional banner aggregation.
 - `/product?productId=p-01` - Product Details Page.
 - `/checkout` - Checkout (Items + Summary + Coupon, or Angular empty-cart iframe). Auth-guarded.
@@ -116,7 +116,8 @@ Admin shell (`http://localhost:4600`):
 
 - `/` - Dashboard with total orders, total posts, and total revenue. Admin-guarded.
 - `/orders` - Read-only table of all users' orders. Admin-guarded.
-- `/posts` - Read-only table of all users' posts. Admin-guarded.
+- `/posts` - Table of all users' posts; clicking a row (or pressing Enter) opens the post. Admin-guarded.
+- `/posts/:id` - Post details via the `single-post` remote. Admin-guarded.
 - `/account` - Editable personal profile and address data only. Admin-guarded.
 - `/login` - Login form; only accounts with the admin role can proceed.
 

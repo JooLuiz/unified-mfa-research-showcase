@@ -27,6 +27,7 @@ import { ProductGrid } from "./components/ProductGrid";
  * @param {object} [props.initialFilters] - Initial filter values from the host.
  * @param {string} [props.initialSort] - Initial sort key from the host.
  * @param {(nextFilters: object) => void} [props.onFiltersChange] - Notifies the host of applied filter changes.
+ * @param {(nextSortBy: string) => void} [props.onSortChange] - Notifies the host of sort changes.
  * @param {(productId: string) => void} [props.onProductClick] - Handles product card clicks.
  * @param {(payload: object) => void} [props.onAddToCart] - Handles add-to-cart actions.
  * @returns {JSX.Element} Product list page.
@@ -38,6 +39,7 @@ function ProductListView({
   initialFilters,
   initialSort,
   onFiltersChange,
+  onSortChange,
   onProductClick,
   onAddToCart,
 }) {
@@ -64,6 +66,7 @@ function ProductListView({
     initialFilters,
     initialSort,
     onFiltersChange,
+    onSortChange,
     onFiltersApplied: resetVisibleCount,
   });
 

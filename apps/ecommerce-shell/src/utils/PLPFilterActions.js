@@ -1,4 +1,5 @@
-import { FILTER_STORAGE_KEY } from "./constants";
+import { FILTER_STORAGE_KEY, SORT_STORAGE_KEY } from "./constants";
+import { normalizePlpSort } from "./plpFilterQuery";
 
 function readStoredPLPFilters(appState) {
   try {
@@ -27,6 +28,18 @@ function storePLPFilters(appState) {
   localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(appState.plpFilters));
 }
 
+function readStoredPLPSort(appState) {
+  appState.plpSortBy = normalizePlpSort(localStorage.getItem(SORT_STORAGE_KEY));
+}
+
+function storePLPSort(appState) {
+  if (appState.plpSortBy) {
+    localStorage.setItem(SORT_STORAGE_KEY, appState.plpSortBy);
+  } else {
+    localStorage.removeItem(SORT_STORAGE_KEY);
+  }
+}
+
 function normalizePlpFilters(nextFilters) {
   const categoryIds = Array.isArray(nextFilters.categoryIds)
     ? nextFilters.categoryIds.filter(
@@ -42,4 +55,10 @@ function normalizePlpFilters(nextFilters) {
   };
 }
 
-export { readStoredPLPFilters, storePLPFilters, normalizePlpFilters };
+export {
+  readStoredPLPFilters,
+  storePLPFilters,
+  readStoredPLPSort,
+  storePLPSort,
+  normalizePlpFilters,
+};

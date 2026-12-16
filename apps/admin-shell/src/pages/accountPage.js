@@ -2,11 +2,12 @@
  * Renders the personal account route for the admin shell.
  * Role: Composes editable profile and address remotes without exposing personal order or post history.
  * Not in this file: Account HTTP updates or admin dashboard data.
- * Key dependencies: account/AccountProfile and account/AccountAddress remotes.
+ * Key dependencies: GET /api/users/me (src/commands/accountLoad.js); account/AccountProfile and account/AccountAddress remotes.
  * See also: src/commands/accountCommands.js.
  */
 
 import { persistAccountUpdate } from "../commands/accountCommands";
+import { loadCurrentUser } from "../commands/accountLoad";
 import { navigate } from "../utils/navigate";
 import { signOutEverywhere } from "../commands/sessionCommands";
 
@@ -48,10 +49,18 @@ async function renderAccountPage(appState, pageMount, activeCleanupFunctions) {
 
   const accountProfileMount = pageMount.querySelector("#accountProfileMount");
   const accountAddressMount = pageMount.querySelector("#accountAddressMount");
-  const [accountProfileModule, accountAddressModule] = await Promise.all([
+  let disposed = false;
+  activeCleanupFunctions.push(() => {
+    disposed = true;
+  });
+  const [, accountProfileModule, accountAddressModule] = await Promise.all([
+    loadCurrentUser(appState),
     import("account/AccountProfile"),
     import("account/AccountAddress"),
   ]);
+  if (disposed) {
+    return;
+  }
 
   activeCleanupFunctions.push(
     accountProfileModule.mountAccountProfile(accountProfileMount, {

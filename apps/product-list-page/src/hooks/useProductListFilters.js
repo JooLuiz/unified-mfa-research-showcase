@@ -20,6 +20,7 @@ import {
  * @param {object} options.initialFilters - Host-provided initial filters.
  * @param {string} [options.initialSort] - Host-provided initial sort key.
  * @param {(nextFilters: object) => void} [options.onFiltersChange] - Called after filters are applied, cleared, or a tag is removed.
+ * @param {(nextSortBy: string) => void} [options.onSortChange] - Called after the sort selection changes.
  * @param {() => void} options.onFiltersApplied - Called whenever the result window should reset; must be a stable callback.
  * @returns {object} Filter state and handlers for the filter sidebar, toolbar, and tags.
  * @sideEffects Resets draft/active filters when initialFilters change.
@@ -28,6 +29,7 @@ function useProductListFilters({
   initialFilters,
   initialSort,
   onFiltersChange,
+  onSortChange,
   onFiltersApplied,
 }) {
   const normalizedInitialFilters = useMemo(
@@ -147,6 +149,9 @@ function useProductListFilters({
   const handleSortChange = (nextSortBy) => {
     setActiveSort(nextSortBy);
     onFiltersApplied();
+    if (typeof onSortChange === "function") {
+      onSortChange(nextSortBy);
+    }
   };
 
   const toggleMobileFilters = () => {

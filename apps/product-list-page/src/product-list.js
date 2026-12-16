@@ -28,6 +28,7 @@ export function mountProductList(containerElement, props) {
       initialFilters={props.initialFilters}
       initialSort={props.initialSort}
       onFiltersChange={props.onFiltersChange}
+      onSortChange={props.onSortChange}
       onProductClick={props.onProductClick}
       onAddToCart={props.onAddToCart}
     />,

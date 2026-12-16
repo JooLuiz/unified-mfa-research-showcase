@@ -1,6 +1,6 @@
 import "./styles.css";
 
-import { readStoredPLPFilters } from "./utils/PLPFilterActions";
+import { readStoredPLPFilters, readStoredPLPSort } from "./utils/PLPFilterActions";
 import {
   readStoredAuth,
   clearAuthSession,
@@ -247,6 +247,7 @@ async function bootstrap() {
   }
 
   readStoredPLPFilters(appState);
+  readStoredPLPSort(appState);
   readStoredAuth(appState);
   startSessionLive(appState);
   syncSessionLive(appState);

@@ -2,7 +2,7 @@
  * Renders the account route with profile, address, and order history sections.
  * Role: Composes the account MFE mounts and the shell-owned "My Orders" list.
  * Not in this file: Account HTTP updates (src/commands/accountCommands.js) or order details (src/pages/orderPages.js).
- * Key dependencies: account/AccountProfile and account/AccountAddress remotes; mock data service GET /api/orders.
+ * Key dependencies: GET /api/users/me (src/commands/accountLoad.js); account/AccountProfile and account/AccountAddress remotes; mock data service GET /api/orders.
  * See also: src/utils/renderActions.js (public barrel).
  */
 
@@ -14,6 +14,7 @@ import {
 import { MOCK_API_BASE_URL } from "../utils/constants";
 import fetchJson from "../utils/fetchJson";
 import { persistAccountUpdate } from "../commands/accountCommands";
+import { loadCurrentUser } from "../commands/accountLoad";
 import { requestCsvExport } from "../exports/requestCsvExport";
 import { notify } from "../notifications/notificationBus";
 import { signOutEverywhere } from "../commands/sessionCommands";
@@ -64,10 +65,18 @@ async function renderAccountPage(appState, pageMount, activeCleanupFunctions) {
   const accountAddressMount = pageMount.querySelector("#accountAddressMount");
   const accountOrdersMount = pageMount.querySelector("#accountOrdersMount");
 
-  const [accountProfileModule, accountAddressModule] = await Promise.all([
+  let disposed = false;
+  activeCleanupFunctions.push(() => {
+    disposed = true;
+  });
+  const [, accountProfileModule, accountAddressModule] = await Promise.all([
+    loadCurrentUser(appState),
     import("account/AccountProfile"),
     import("account/AccountAddress"),
   ]);
+  if (disposed) {
+    return;
+  }
 
   activeCleanupFunctions.push(
     accountProfileModule.mountAccountProfile(accountProfileMount, {
