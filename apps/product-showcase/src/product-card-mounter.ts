@@ -11,6 +11,7 @@ import type {
   MountProductCard,
   MountProductCardProps,
   Product,
+  ProductCardActionIntent,
 } from "./showcase-types";
 
 /**
@@ -23,6 +24,7 @@ export type CardSlotMountOptions = {
   actionLabel?: string;
   hideQuantity?: boolean;
   variant?: "default" | "compact";
+  actionIntent?: ProductCardActionIntent;
   mountProductCard?: MountProductCard;
   onProductClick?: (productId: string) => void;
   onAddToCart?: (payload: AddToCartPayload) => void;
@@ -79,6 +81,7 @@ export class ProductCardSlotMounter {
         actionLabel: options.actionLabel,
         hideQuantity: options.hideQuantity,
         variant: options.variant,
+        actionIntent: options.actionIntent,
         onProductClick: options.onProductClick,
         onAddToCart: options.onAddToCart,
       };

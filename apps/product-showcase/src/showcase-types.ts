@@ -16,6 +16,8 @@ export type AddToCartPayload = {
   quantity: number;
 };
 
+export type ProductCardActionIntent = "add-to-cart" | "open-product";
+
 export type MountProductCardProps = {
   product?: Product;
   productId?: string;
@@ -23,6 +25,7 @@ export type MountProductCardProps = {
   actionLabel?: string;
   hideQuantity?: boolean;
   variant?: "default" | "compact";
+  actionIntent?: ProductCardActionIntent;
   onProductClick?: (productId: string) => void;
   onAddToCart?: (payload: AddToCartPayload) => void;
 };
@@ -44,6 +47,7 @@ export type ProductShowcaseConfiguration = {
   fallbackTitle?: string;
   actionLabel?: string;
   hideQuantity?: boolean;
+  actionIntent?: ProductCardActionIntent;
   displayMode?: ProductShowcaseDisplayMode;
   defaultCollapsed?: boolean;
   mountProductCard?: MountProductCard;

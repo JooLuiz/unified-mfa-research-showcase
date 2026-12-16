@@ -49,6 +49,10 @@ export const ProductCardComponent = {
       type: String,
       default: "default",
     },
+    actionIntent: {
+      type: String,
+      default: "add-to-cart",
+    },
     onProductClick: Function,
     onAddToCart: Function,
   },
@@ -58,8 +62,9 @@ export const ProductCardComponent = {
     const isLoading = ref(false);
     const loadError = ref(null);
     let activeAbortController = null;
+    const opensProduct = () => props.actionIntent === "open-product";
     const { available, isOutOfStock } = useProductStock(
-      () => productData.value?.id || props.productId || null,
+      () => (opensProduct() ? null : productData.value?.id || props.productId || null),
       () => props.apiBaseUrl,
       quantityValue,
     );
@@ -157,6 +162,10 @@ export const ProductCardComponent = {
     };
 
     const handleActionClick = () => {
+      if (opensProduct()) {
+        handleProductClick();
+        return;
+      }
       const currentProduct = productData.value;
       if (!currentProduct || isOutOfStock.value || typeof props.onAddToCart !== "function") {
         return;
@@ -165,6 +174,22 @@ export const ProductCardComponent = {
         productId: currentProduct.id,
         quantity: props.hideQuantity ? 1 : quantityValue.value,
       });
+    };
+
+    const renderActionButton = () => {
+      const isBlocked = opensProduct()
+        ? typeof props.onProductClick !== "function"
+        : isOutOfStock.value;
+      return h(
+        "button",
+        {
+          class: "button-like add-cart-button",
+          type: "button",
+          disabled: isBlocked,
+          onClick: handleActionClick,
+        },
+        isBlocked && !opensProduct() ? "Out of stock" : props.actionLabel,
+      );
     };
 
     const renderQuantityControls = () =>
@@ -230,16 +255,7 @@ export const ProductCardComponent = {
               { class: "product-name card-compact-name" },
               currentProduct.name,
             ),
-            h(
-              "button",
-              {
-                class: "button-like add-cart-button",
-                type: "button",
-                disabled: isOutOfStock.value,
-                onClick: handleActionClick,
-              },
-              isOutOfStock.value ? "Out of stock" : props.actionLabel,
-            ),
+            renderActionButton(),
           ]),
         ]);
       }
@@ -253,17 +269,8 @@ export const ProductCardComponent = {
         }),
         h("strong", { class: "product-name" }, currentProduct.name),
         h("span", `$${Number(currentProduct.price).toFixed(2)}`),
-        props.hideQuantity || isOutOfStock.value ? null : renderQuantityControls(),
-        h(
-          "button",
-          {
-            class: "button-like add-cart-button",
-            type: "button",
-            disabled: isOutOfStock.value,
-            onClick: handleActionClick,
-          },
-          isOutOfStock.value ? "Out of stock" : props.actionLabel,
-        ),
+        props.hideQuantity || opensProduct() || isOutOfStock.value ? null : renderQuantityControls(),
+        renderActionButton(),
       ]);
     };
   },

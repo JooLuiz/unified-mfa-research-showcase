@@ -255,6 +255,7 @@ export class ProductShowcaseElementComponent
         actionLabel: this.config.actionLabel,
         hideQuantity: this.config.hideQuantity,
         variant: this.isModal ? "compact" : "default",
+        actionIntent: this.config.actionIntent,
         mountProductCard: this.config.mountProductCard,
         onProductClick: this.config.onProductClick,
         onAddToCart: this.config.onAddToCart,

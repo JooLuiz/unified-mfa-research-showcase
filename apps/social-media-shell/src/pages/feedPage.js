@@ -61,12 +61,10 @@ async function renderFeedPage(appState, pageMount, modules, activeCleanupFunctio
       products: showcaseProducts,
       actionLabel: "See More",
       hideQuantity: true,
+      actionIntent: "open-product",
       displayMode: "modal",
       defaultCollapsed: false,
       onProductClick: redirectToProductDetails,
-      onAddToCart: (showcasePayload) => {
-        redirectToProductDetails(showcasePayload.productId);
-      },
     };
     pageMount.appendChild(showcaseElement);
 

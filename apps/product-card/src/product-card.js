@@ -11,6 +11,7 @@ export function mountProductCard(containerElement, props) {
     actionLabel: props.actionLabel,
     hideQuantity: props.hideQuantity,
     variant: props.variant,
+    actionIntent: props.actionIntent,
     onProductClick: props.onProductClick,
     onAddToCart: props.onAddToCart,
   });

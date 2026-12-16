@@ -10,6 +10,7 @@ import { navigate } from "../utils/navigate";
 import { dispatchAddToCartEvent } from "../utils/cartActions";
 import { storePLPFilters, normalizePlpFilters } from "../utils/PLPFilterActions";
 import { MOCK_API_BASE_URL } from "../utils/constants";
+import { readPlpFiltersFromUrl, writePlpFiltersToUrl } from "../utils/plpUrlFilters";
 
 /**
  * Renders the product list page and persists filter changes back to shell state.
@@ -21,6 +22,8 @@ import { MOCK_API_BASE_URL } from "../utils/constants";
  * @returns {Promise<void>}
  */
 async function renderProductListPage(appState, pageMount, modules, activeCleanupFunctions) {
+  readPlpFiltersFromUrl(appState);
+  writePlpFiltersToUrl(appState.plpFilters);
   pageMount.innerHTML = `<section id="plpMount"></section>`;
   const plpMount = pageMount.querySelector("#plpMount");
 
@@ -32,6 +35,7 @@ async function renderProductListPage(appState, pageMount, modules, activeCleanup
       onFiltersChange: (nextFilters) => {
         appState.plpFilters = normalizePlpFilters(nextFilters);
         storePLPFilters(appState);
+        writePlpFiltersToUrl(appState.plpFilters);
       },
       onProductClick: (productId) => navigate(`/product?productId=${productId}`),
       onAddToCart: dispatchAddToCartEvent,
