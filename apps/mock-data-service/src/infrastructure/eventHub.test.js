@@ -46,20 +46,26 @@ test("publish filters by channel, user and role", () => {
   assert.equal(visitor.frames.length, 2);
 });
 
-test("closeClientsForTokens sends a final event and closes", () => {
+test("closeClientsForUser sends a final event and closes only that user's streams", () => {
   const hub = createEventHub({ heartbeatIntervalMs: 0 });
-  const target = createFakeResponse();
+  const first = createFakeResponse();
+  const second = createFakeResponse();
   const other = createFakeResponse();
-  hub.addClient({ response: target, userId: "u-01", token: "t1", channels: ["session"] });
-  hub.addClient({ response: other, userId: "u-01", token: "t2", channels: ["session"] });
+  const visitor = createFakeResponse();
+  hub.addClient({ response: first, userId: "u-01", token: "t1", channels: ["session"] });
+  hub.addClient({ response: second, userId: "u-01", token: "t2", channels: ["cart"] });
+  hub.addClient({ response: other, userId: "u-02", token: "t3", channels: ["session"] });
+  hub.addClient({ response: visitor, channels: ["stock"] });
 
-  const closed = hub.closeClientsForTokens(["t1"], { event: "session.revoked", data: {} });
+  const closed = hub.closeClientsForUser("u-01", { event: "session.revoked", data: {} });
 
-  assert.equal(closed, 1);
-  assert.equal(target.ended, true);
-  assert.equal(target.frames.at(-1), "event: session.revoked\ndata: {}\n\n");
+  assert.equal(closed, 2);
+  assert.equal(first.ended, true);
+  assert.equal(second.ended, true);
+  assert.equal(first.frames.at(-1), "event: session.revoked\ndata: {}\n\n");
   assert.equal(other.ended, false);
-  assert.equal(hub.countClients(), 1);
+  assert.equal(visitor.ended, false);
+  assert.equal(hub.countClients(), 2);
 });
 
 test("a closed connection is removed", () => {

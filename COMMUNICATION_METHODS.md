@@ -12,6 +12,7 @@
 | Social Media Shell (`authActions.js`) | Account | Auth state changed (login, logout, or profile refresh) | `auth:changed` event | Social Media Shell (`main.js` reloads page apps), Header (updates its displayed state) |
 | Ecommerce Shell (`mountActions.js`, on header `host:logout`) | Account | User requested logout | `auth:logout-request` event | Ecommerce Shell (`main.js` clears auth, navigates to `/`) |
 | Social Media Shell (`mountActions.js`, on header `host:logout`) | Account | User requested logout | `auth:logout-request` event | Social Media Shell (`main.js` clears auth, navigates to `/`) |
+| Ecommerce, Social Media and Admin Shells (`sessionLive.js`, `fetchJson.js`, `authActions.js`) | Account | Session revoked (SSE `session.revoked`, refused reconnect, or a `401 session_revoked`) | `auth:session-revoked` event | The same shell (`sessionLive.js` shows "Session ended" and dispatches `auth:logout-request`) |
 | Ecommerce Shell (`cartActions.js` via Product Card, Product Details, Product Showcase) | Cart | Item to add: `{ productId, quantity }` | `cart:add-item` event | Ecommerce Shell (`main.js` adds item to `appState.cartItems`, re-renders) |
 | Ecommerce Shell (`cartActions.js`) | Cart | Cart contents were modified (update/remove/order placed) | `cart:updateGlobalCart` event | Ecommerce Shell (`main.js` syncs `window.__APP_SHELL_CART__`) |
 
@@ -65,6 +66,8 @@
 | Ecommerce Shell (`stockCommands.js`) | Stock | `POST /api/stock/reservations/claim` — `{ sessionId }` after login | HTTP → Mock Data Service | Mock Data Service (moves visitor reservations to the user) |
 | Ecommerce Shell (`cartCommands.js`) | Cart | `GET /api/cart` — saved cart on boot and after login | HTTP → Mock Data Service | Ecommerce Shell (fills `appState.cartItems`) |
 | Ecommerce Shell (`cartCommands.js`) | Cart | `PUT /api/cart` — `{ items, appliedCoupon }` after each cart change (logged in) | HTTP → Mock Data Service | Mock Data Service (stores the cart; publishes `cart.changed` to the user) |
+| Ecommerce, Social Media and Admin Shells (`sessionCommands.js`) | Account | `POST /api/auth/sign-out-everywhere` — Bearer token | HTTP → Mock Data Service | Mock Data Service (revokes every session of the user; ends their streams with `session.revoked`) |
+| Ecommerce, Social Media and Admin Shells (`sessionLive.js`) | Account | `GET /api/events?channels=session&token=…` — `session.revoked { reason }` | SSE (`EventSource`) ← Mock Data Service | The same shell (dispatches `auth:session-revoked`) |
 | Product Card, Product Details Page, Checkout Items (`stockWatcher`) | Stock | `GET /api/stock?productIds=…` — free units | HTTP → Mock Data Service | The same MFE (limits quantity; out of stock disables or hides Add to Cart) |
 | Product Card, Product Details Page, Checkout Items (`stockWatcher`) | Stock | `GET /api/events?channels=stock` — `stock.changed { productId, available }`; one connection per MFE bundle | SSE (`EventSource`) ← Mock Data Service | The same MFE (updates the limit live) |
 | Order Details MFE | Orders | `GET /api/orders/:id` — single order details | HTTP → Mock Data Service | Order Details MFE (renders full order view) |

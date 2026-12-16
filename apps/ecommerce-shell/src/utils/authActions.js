@@ -100,6 +100,11 @@ async function refreshCurrentUserFromApi(appState) {
     });
 
     if (!response.ok) {
+      const body = response.status === 401 ? await response.json().catch(() => null) : null;
+      if (body?.code === "session_revoked") {
+        window.dispatchEvent(new CustomEvent("auth:session-revoked"));
+        return;
+      }
       clearAuthSession(appState);
       return;
     }

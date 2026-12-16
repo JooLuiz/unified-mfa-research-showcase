@@ -17,6 +17,7 @@ import { requestCsvExport } from "../exports/requestCsvExport";
 import { notify } from "../notifications/notificationBus";
 import { buildPostFeedProps } from "../utils/postFeedProps";
 import { keepPostSectionLive } from "../live/postsLive";
+import { signOutEverywhere } from "../commands/sessionCommands";
 
 /**
  * Renders the "My Posts" card with its export button and the user's post feed.
@@ -118,7 +119,10 @@ async function renderAccountPage(appState, pageMount, modules, activeCleanupFunc
     <section class="account-page">
       <div class="account-page-header">
         <h2>My Account</h2>
-        <button id="backToFeedButton" class="account-action-button" type="button">Back to feed</button>
+        <div class="account-page-actions">
+          <button id="backToFeedButton" class="account-action-button" type="button">Back to feed</button>
+          <button id="signOutEverywhereButton" class="account-action-button" type="button">Sign out everywhere</button>
+        </div>
       </div>
       <div id="accountProfileMount"></div>
       <div id="accountAddressMount"></div>
@@ -130,6 +134,13 @@ async function renderAccountPage(appState, pageMount, modules, activeCleanupFunc
   if (backToFeedButton) {
     backToFeedButton.addEventListener("click", () => navigate("/"));
   }
+  const signOutEverywhereButton = pageMount.querySelector("#signOutEverywhereButton");
+  signOutEverywhereButton?.addEventListener("click", async () => {
+    signOutEverywhereButton.disabled = true;
+    if (!(await signOutEverywhere(appState))) {
+      signOutEverywhereButton.disabled = false;
+    }
+  });
 
   const accountProfileMount = pageMount.querySelector("#accountProfileMount");
   const accountAddressMount = pageMount.querySelector("#accountAddressMount");

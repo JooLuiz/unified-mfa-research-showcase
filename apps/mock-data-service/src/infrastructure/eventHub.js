@@ -82,17 +82,17 @@ function createEventHub({ heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS } = {}) {
   }
 
   /**
-   * Sends a final event to the connections opened with the given tokens and closes them.
+   * Sends a final event to every token-bearing connection of a user and closes them.
+   * Matches by user, so connections whose token predates a server restart are closed too.
    *
-   * @param {string[]} tokens - Tokens whose connections end.
+   * @param {string} userId - User whose connections end.
    * @param {{ event: string, data?: unknown }} finalMessage - Event sent before closing.
    * @returns {number} How many connections were closed.
    */
-  function closeClientsForTokens(tokens, { event, data }) {
-    const tokenSet = new Set(tokens);
+  function closeClientsForUser(userId, { event, data }) {
     let closedCount = 0;
     for (const client of [...clients]) {
-      if (client.token && tokenSet.has(client.token)) {
+      if (client.token && client.userId === userId) {
         client.response.write(formatFrame(event, data));
         client.response.end();
         removeClient(client);
@@ -111,7 +111,7 @@ function createEventHub({ heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS } = {}) {
     return clients.size;
   }
 
-  return { addClient, publish, closeClientsForTokens, countClients };
+  return { addClient, publish, closeClientsForUser, countClients };
 }
 
 module.exports = { createEventHub, formatFrame };

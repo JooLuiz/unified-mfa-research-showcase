@@ -8,6 +8,7 @@
 
 import { persistAccountUpdate } from "../commands/accountCommands";
 import { navigate } from "../utils/navigate";
+import { signOutEverywhere } from "../commands/sessionCommands";
 
 /**
  * Renders the authenticated admin's editable profile and address sections.
@@ -23,9 +24,12 @@ async function renderAccountPage(appState, pageMount, activeCleanupFunctions) {
     <section class="account-page">
       <div class="account-page-header">
         <h2>My Account</h2>
-        <button id="backToDashboardButton" class="account-action-button" type="button">
-          Back to dashboard
-        </button>
+        <div class="account-page-actions">
+          <button id="backToDashboardButton" class="account-action-button" type="button">
+            Back to dashboard
+          </button>
+          <button id="signOutEverywhereButton" class="account-action-button" type="button">Sign out everywhere</button>
+        </div>
       </div>
       <div id="accountProfileMount"></div>
       <div id="accountAddressMount"></div>
@@ -34,6 +38,13 @@ async function renderAccountPage(appState, pageMount, activeCleanupFunctions) {
 
   const backToDashboardButton = pageMount.querySelector("#backToDashboardButton");
   backToDashboardButton.addEventListener("click", () => navigate("/"));
+  const signOutEverywhereButton = pageMount.querySelector("#signOutEverywhereButton");
+  signOutEverywhereButton?.addEventListener("click", async () => {
+    signOutEverywhereButton.disabled = true;
+    if (!(await signOutEverywhere(appState))) {
+      signOutEverywhereButton.disabled = false;
+    }
+  });
 
   const accountProfileMount = pageMount.querySelector("#accountProfileMount");
   const accountAddressMount = pageMount.querySelector("#accountAddressMount");

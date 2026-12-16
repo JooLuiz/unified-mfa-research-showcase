@@ -16,6 +16,7 @@ import fetchJson from "../utils/fetchJson";
 import { persistAccountUpdate } from "../commands/accountCommands";
 import { requestCsvExport } from "../exports/requestCsvExport";
 import { notify } from "../notifications/notificationBus";
+import { signOutEverywhere } from "../commands/sessionCommands";
 
 /**
  * Renders the account page with profile, address, and order list sections.
@@ -38,6 +39,7 @@ async function renderAccountPage(appState, pageMount, activeCleanupFunctions) {
         <h2>My Account</h2>
         <div class="account-page-actions">
           <button id="continueShoppingButton" class="account-action-button" type="button">Continue shopping</button>
+          <button id="signOutEverywhereButton" class="account-action-button" type="button">Sign out everywhere</button>
         </div>
       </div>
       <div id="accountProfileMount"></div>
@@ -50,6 +52,13 @@ async function renderAccountPage(appState, pageMount, activeCleanupFunctions) {
   if (continueShoppingButton) {
     continueShoppingButton.addEventListener("click", () => navigate("/products"));
   }
+  const signOutEverywhereButton = pageMount.querySelector("#signOutEverywhereButton");
+  signOutEverywhereButton?.addEventListener("click", async () => {
+    signOutEverywhereButton.disabled = true;
+    if (!(await signOutEverywhere(appState))) {
+      signOutEverywhereButton.disabled = false;
+    }
+  });
 
   const accountProfileMount = pageMount.querySelector("#accountProfileMount");
   const accountAddressMount = pageMount.querySelector("#accountAddressMount");

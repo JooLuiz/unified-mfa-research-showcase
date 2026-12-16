@@ -41,6 +41,8 @@ Base URL: `http://localhost:4000/api`
 - `GET /products`, `GET /products/:productId`
 - `GET /categories`, `GET /showcases`, `GET /banners`
 - `POST /auth/login` - returns `{ token, user }` for the mock users.
+- `POST /auth/sign-out-everywhere` - revokes every session of the Bearer token's user (this one included), ends their live streams with `session.revoked`, and returns `204`.
+- Any request whose Bearer token belongs to a revoked session gets `401 { code: "session_revoked" }`.
 - `GET /users/me` - requires `Authorization: Bearer <token>` header.
 - `PUT /users/me` - updates the current user (full name, gender, address) and persists to `users.json`.
 - `GET /posts` - returns the social media feed with embedded authors.

@@ -17,6 +17,7 @@ import {
   syncServerInbox,
 } from "./notifications/serverInbox";
 import { mountHeaderAndFooter } from "./utils/mountActions";
+import { startSessionLive, syncSessionLive } from "./live/sessionLive";
 import { navigate } from "./utils/navigate";
 import { notify } from "./notifications/notificationBus";
 import {
@@ -171,6 +172,7 @@ window.addEventListener("popstate", () => {
 });
 
 window.addEventListener("auth:changed", () => {
+  syncSessionLive(appState);
   renderApp();
 });
 
@@ -186,6 +188,8 @@ async function bootstrap() {
   }
 
   readStoredAuth(appState);
+  startSessionLive(appState);
+  syncSessionLive(appState);
   if (appState.authToken) {
     void refreshCurrentUserFromApi(appState);
   }

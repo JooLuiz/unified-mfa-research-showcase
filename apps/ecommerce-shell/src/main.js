@@ -20,6 +20,7 @@ import {
 } from "./notifications/serverInbox";
 import { addToCart, loadInitialCart, resetCartOnLogout } from "./utils/cartChanges";
 import { startCartLive, syncCartLive } from "./live/cartLive";
+import { startSessionLive, syncSessionLive } from "./live/sessionLive";
 
 import { mountHeaderAndFooter } from "./utils/mountActions";
 
@@ -213,6 +214,7 @@ window.addEventListener("popstate", () => {
 });
 
 window.addEventListener("auth:changed", () => {
+  syncSessionLive(appState);
   syncCartLive(appState);
   renderApp();
 });
@@ -246,6 +248,8 @@ async function bootstrap() {
 
   readStoredPLPFilters(appState);
   readStoredAuth(appState);
+  startSessionLive(appState);
+  syncSessionLive(appState);
   await loadMockData(appState);
   startCartLive(appState);
   syncCartLive(appState);

@@ -1,22 +1,23 @@
 /**
  * Serves authentication routes for the mock data service.
- * Role: Handles POST /auth/login, mounted at /api.
+ * Role: Handles POST /auth/login and POST /auth/sign-out-everywhere, mounted at /api.
  * Not in this file: Token parsing helpers (src/domain/auth.js) or user profile routes.
- * Key dependencies: users.json via the JSON store.
+ * Key dependencies: users.json via the JSON store, the session registry, and the event hub.
  * See also: src/server.js.
  */
 
 const express = require("express");
-const { buildPublicUser, buildAuthToken } = require("../domain/auth");
+const { buildPublicUser, buildAuthToken, extractUserIdFromToken } = require("../domain/auth");
 
 /**
  * Creates the authentication router.
  *
  * @param {{ readJsonFile: (fileName: string) => Promise<any> }} jsonStore - JSON file store bound to the data directory.
- * @param {{ registerSession: (token: string, userId: string) => void }} sessionRegistry - Records each issued token.
- * @returns {import("express").Router} Router with the login route.
+ * @param {{ registerSession: Function, revokeUserSessions: Function }} sessionRegistry - Issues and revokes sessions.
+ * @param {{ closeClientsForUser: Function }} eventHub - Ends the live streams of revoked sessions.
+ * @returns {import("express").Router} Router with the auth routes.
  */
-function createAuthRouter(jsonStore, sessionRegistry) {
+function createAuthRouter(jsonStore, sessionRegistry, eventHub) {
   const router = express.Router();
 
   router.post("/auth/login", async (request, response) => {
@@ -47,6 +48,25 @@ function createAuthRouter(jsonStore, sessionRegistry) {
         details: error.message,
       });
     }
+  });
+
+  /**
+   * POST /auth/sign-out-everywhere. Auth: Bearer token (an inactive session is rejected by the
+   * session guard). Revokes every session of the user, including this one, and ends their live
+   * streams with session.revoked. Output: 204.
+   */
+  router.post("/auth/sign-out-everywhere", (request, response) => {
+    const userId = extractUserIdFromToken(request.headers.authorization);
+    if (!userId) {
+      response.status(401).json({ message: "Missing or invalid token" });
+      return;
+    }
+    sessionRegistry.revokeUserSessions(userId);
+    eventHub.closeClientsForUser(userId, {
+      event: "session.revoked",
+      data: { reason: "sign-out-everywhere" },
+    });
+    response.status(204).end();
   });
 
   return router;

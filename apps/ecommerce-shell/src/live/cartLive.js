@@ -17,6 +17,7 @@ import {
 import { readStoredAuth } from "../utils/authActions";
 import { loadInitialCart } from "../utils/cartChanges";
 import { fetchSavedCart } from "../commands/cartCommands";
+import { isSessionRevoked } from "./sessionLive";
 import {
   TAB_ID,
   readCartOwnerId,
@@ -100,7 +101,7 @@ function startCartLive(appState) {
     const loggedOutElsewhere =
       event.key === AUTH_TOKEN_STORAGE_KEY && event.newValue === null && appState.authToken;
     if (loggedOutElsewhere) {
-      window.dispatchEvent(new CustomEvent("auth:logout-request"));
+      void handleLogoutElsewhere(appState, appState.authToken);
       return;
     }
     // persistAuth writes the user after the token, so the user key marks a finished login.
@@ -128,6 +129,22 @@ async function adoptSessionFromOtherTab(appState) {
   if (await loadInitialCart(appState)) {
     window.dispatchEvent(new CustomEvent("global:renderApp"));
   }
+}
+
+/**
+ * Follows a logout made in another tab. A sign out everywhere revokes the token on the server and
+ * ends with the "Session ended" toast; a normal logout does not, and logs out quietly. Does nothing
+ * when this tab already logged out (its own session.revoked frame won) or logged in again meanwhile.
+ *
+ * @param {object} appState - Shell state.
+ * @param {string} endedToken - Token the other tab removed.
+ */
+async function handleLogoutElsewhere(appState, endedToken) {
+  const revoked = await isSessionRevoked(endedToken);
+  if (appState.authToken !== endedToken) {
+    return;
+  }
+  window.dispatchEvent(new CustomEvent(revoked ? "auth:session-revoked" : "auth:logout-request"));
 }
 
 export { startCartLive, syncCartLive };

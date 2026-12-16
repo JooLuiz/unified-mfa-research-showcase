@@ -23,6 +23,7 @@ const { createExportRouter } = require("./routes/exportRoutes");
 const { createAdminRouter } = require("./routes/adminRoutes");
 const { createEventRouter } = require("./routes/eventRoutes");
 const { createSessionRegistry } = require("./infrastructure/sessionRegistry");
+const { createActiveSessionGuard } = require("./infrastructure/requireActiveSession");
 const { createEventHub } = require("./infrastructure/eventHub");
 const { createStockLedger } = require("./domain/stockLedger");
 const { createStockRouter } = require("./routes/stockRoutes");
@@ -47,8 +48,9 @@ app.get("/health", (_request, response) => {
   response.json({ status: "ok" });
 });
 
+app.use("/api", createActiveSessionGuard(sessionRegistry));
 app.use("/api", createCatalogRouter(jsonStore));
-app.use("/api", createAuthRouter(jsonStore, sessionRegistry));
+app.use("/api", createAuthRouter(jsonStore, sessionRegistry, eventHub));
 app.use("/api", createEventRouter({ jsonStore, sessionRegistry, eventHub }));
 app.use("/api", createStockRouter({ stockLedger, eventHub, sessionRegistry }));
 app.use("/api", createCartRouter({ jsonStore, eventHub }));

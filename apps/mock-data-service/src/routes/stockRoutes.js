@@ -9,18 +9,24 @@
 const express = require("express");
 const { extractUserIdFromToken } = require("../domain/auth");
 const { INSUFFICIENT_STOCK } = require("../domain/stockLedger");
+const { buildSessionRevokedBody } = require("../infrastructure/requireActiveSession");
+
+/** Owner marker for a request whose token belongs to a revoked session. */
+const REVOKED_OWNER = Symbol("revoked-session");
 
 /**
  * Resolves who owns a reservation: the logged-in user, or the visitor session.
+ * A token of a revoked session never falls back to the visitor (it would leave the reservation stuck).
  *
  * @param {import("express").Request} request - Incoming request.
  * @param {object} sessionRegistry - Session registry.
- * @returns {string | null} Owner key, or null when neither is present.
+ * @returns {string | symbol | null} Owner key, REVOKED_OWNER, or null when neither is present.
  */
 function resolveStockOwner(request, sessionRegistry) {
   const authorization = request.headers.authorization;
-  if (authorization && sessionRegistry.isSessionActive(authorization)) {
-    return extractUserIdFromToken(authorization);
+  const userId = extractUserIdFromToken(authorization);
+  if (userId) {
+    return sessionRegistry.isSessionActive(authorization) ? userId : REVOKED_OWNER;
   }
   const sessionId = request.body?.sessionId;
   return typeof sessionId === "string" && sessionId ? `visitor:${sessionId}` : null;
@@ -69,6 +75,10 @@ function createStockRouter({ stockLedger, eventHub, sessionRegistry }) {
    */
   router.put("/stock/reservations/:productId", (request, response) => {
     const owner = resolveStockOwner(request, sessionRegistry);
+    if (owner === REVOKED_OWNER) {
+      response.status(401).json(buildSessionRevokedBody());
+      return;
+    }
     if (!owner) {
       response.status(401).json({ message: "A login or a visitor sessionId is required" });
       return;

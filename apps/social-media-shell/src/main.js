@@ -33,6 +33,7 @@ import {
 } from "./utils/pageApps";
 import { readSinglePostId } from "./pages/singlePostPage";
 import { startPostsLive } from "./live/postsLive";
+import { startSessionLive, syncSessionLive } from "./live/sessionLive";
 
 const appState = {
   posts: [],
@@ -153,6 +154,7 @@ window.addEventListener("global:renderApp", () => {
 });
 
 window.addEventListener("auth:changed", () => {
+  syncSessionLive(appState);
   syncServerInbox(appState);
   void reloadPosts(appState).then(reloadActivePageApp);
 });
@@ -177,6 +179,8 @@ async function bootstrap() {
   }
 
   readStoredAuth(appState);
+  startSessionLive(appState);
+  syncSessionLive(appState);
   await loadMockData(appState);
   if (appState.authToken) {
     void refreshCurrentUserFromApi(appState);
