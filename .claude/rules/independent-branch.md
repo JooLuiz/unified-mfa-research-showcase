@@ -1,14 +1,15 @@
 ---
-description: raw/main is a fully separate branch; it does not track main or any mesh/* branch
+description: raw/minimal/main is a fully separate branch; it does not track main, mesh/* or raw/main
 alwaysApply: true
 ---
 
 # Independent branch
 
-`raw/main` is a 100% separate branch. It does not follow `main` or any `mesh/*` branch.
+`raw/minimal/main` is a 100% separate branch. It does not follow `main`, any `mesh/*` branch, or `raw/main`.
 
-- Do not merge, rebase onto, cherry-pick, or copy patches from `main` or `mesh/*` into `raw/main`.
-- Do not merge `raw/main` into `main` or any `mesh/*` branch.
+- Do not merge, rebase onto, cherry-pick, or copy patches from `main`, `mesh/*` or `raw/main` into `raw/minimal/main`.
+- Do not merge `raw/minimal/main` into `main`, any `mesh/*` branch, or `raw/main`.
 - The comparison rules on `main` do not apply here: branch structure parity, mesh tracks main, cross-branch tests, transport injection, mesh communication restrictions, and transport-agnostic filenames.
-- Tests and docs describe only the behavior of `raw/main`.
+- Tests and docs describe only the behavior of `raw/minimal/main`.
 - Code layout follows [no-shared-packages.md](./no-shared-packages.md).
+- Communication follows [minimal-communication.md](./minimal-communication.md).

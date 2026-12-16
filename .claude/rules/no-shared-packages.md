@@ -1,11 +1,11 @@
 ---
-description: raw/main has no packages folder; each app owns its code like a conventional project
+description: raw/minimal/main has no packages folder; each app owns its code like a conventional project
 alwaysApply: true
 ---
 
 # No shared packages
 
-Build `raw/main` the way a typical team would, without an internal shared-library layer.
+Build `raw/minimal/main` the way a typical team would, without an internal shared-library layer.
 
 - Do not create a `packages/` folder or npm workspaces for internal shared libraries.
 - Each app under `apps/` owns its code. Use `fetch`, `EventSource`, window events, and `postMessage` directly inside the app that needs them.

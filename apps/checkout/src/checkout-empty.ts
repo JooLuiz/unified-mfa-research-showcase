@@ -12,36 +12,16 @@ function buildCheckoutEmptyUrl(): string {
   return baseUrl.toString();
 }
 
-function handleIframeResize(event: MessageEvent): void {
-  const messageData = event.data;
-  if (!messageData || typeof messageData !== "object") {
-    return;
-  }
-
-  if (messageData.type !== "iframe:resize") {
-    return;
-  }
-
-  const frameId = messageData.payload?.frameId;
-  const rawHeight = Number(messageData.payload?.height);
-
-  if (frameId !== CHECKOUT_EMPTY_FRAME_ID || !Number.isFinite(rawHeight)) {
-    return;
-  }
-
-  const frameElement = document.querySelector(
-    `iframe[data-frame-id="${CHECKOUT_EMPTY_FRAME_ID}"]`,
-  );
-  if (frameElement instanceof HTMLIFrameElement) {
-    frameElement.style.height = `${Math.max(rawHeight, 80)}px`;
-  }
-}
-
+/**
+ * Mounts the empty-checkout iframe. Only messages from this iframe (same window and the
+ * remote's origin) are handled: resize it, and forward "Go Shopping" to the host.
+ */
 export function mountCheckoutEmpty(
   containerElement: HTMLElement,
   props: CheckoutEmptyProps = {},
 ): () => void {
   const iframeSource = buildCheckoutEmptyUrl();
+  const frameOrigin = new URL(__webpack_public_path__).origin;
 
   containerElement.innerHTML = `
     <section class="frame-container">
@@ -54,14 +34,30 @@ export function mountCheckoutEmpty(
     </section>
   `;
 
-  const iframeElement = containerElement.querySelector("iframe");
+  const iframeElement = containerElement.querySelector<HTMLIFrameElement>("iframe");
   if (iframeElement) {
     iframeElement.style.height = "0px";
   }
 
-  function handlePostMessage(event: MessageEvent): void {
+  function isFromOwnFrame(event: MessageEvent): boolean {
+    return (
+      iframeElement !== null &&
+      event.source === iframeElement.contentWindow &&
+      event.origin === frameOrigin
+    );
+  }
+
+  function handleMessage(event: MessageEvent): void {
     const messageData = event.data;
-    if (!messageData || typeof messageData !== "object") {
+    if (!isFromOwnFrame(event) || !messageData || typeof messageData !== "object") {
+      return;
+    }
+
+    if (messageData.type === "iframe:resize") {
+      const rawHeight = Number(messageData.payload?.height);
+      if (iframeElement && Number.isFinite(rawHeight)) {
+        iframeElement.style.height = `${Math.max(rawHeight, 80)}px`;
+      }
       return;
     }
 
@@ -70,12 +66,10 @@ export function mountCheckoutEmpty(
     }
   }
 
-  window.addEventListener("message", handleIframeResize);
-  window.addEventListener("message", handlePostMessage);
+  window.addEventListener("message", handleMessage);
 
   return () => {
-    window.removeEventListener("message", handleIframeResize);
-    window.removeEventListener("message", handlePostMessage);
+    window.removeEventListener("message", handleMessage);
     containerElement.innerHTML = "";
   };
 }

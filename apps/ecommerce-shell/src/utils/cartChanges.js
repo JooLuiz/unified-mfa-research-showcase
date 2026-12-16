@@ -13,11 +13,12 @@ import { fetchSavedCart, saveCart } from "../commands/cartCommands";
 import { readVisitorCart, writeVisitorCart, clearVisitorCart } from "./visitorSession";
 import { notify } from "../notifications/notificationBus";
 import { runInCartQueue, publishCart } from "./cartQueue";
-import { rememberCartVersion, isOlderCartVersion, shareSavedCart } from "./cartSync";
+import { rememberCartVersion, isOlderCartVersion } from "./cartSync";
 
 /**
  * Saves the cart where it belongs (the server when logged in, localStorage otherwise) and
- * shares the saved version with the other tabs of this browser.
+ * remembers the saved version. Other tabs get it through SSE cart.changed (logged in) or the
+ * storage event on the visitor cart key (visitor).
  *
  * @param {object} appState - Shell state.
  * @returns {Promise<void>}
@@ -26,16 +27,12 @@ async function persistCart(appState) {
   if (appState.authToken) {
     const savedCart = await saveCart(appState);
     if (savedCart) {
-      shareSavedCart(appState, savedCart);
+      rememberCartVersion(savedCart.updatedAt);
     }
     return;
   }
   writeVisitorCart(appState.cartItems);
-  shareSavedCart(appState, {
-    items: appState.cartItems,
-    appliedCoupon: null,
-    updatedAt: new Date().toISOString(),
-  });
+  rememberCartVersion(new Date().toISOString());
 }
 
 function currentQuantity(appState, productId) {

@@ -106,7 +106,7 @@ async function renderApp() {
   }
 
   const layoutMounts = baseLayout();
-  mountHeaderAndFooter(appState, layoutMounts);
+  mountHeaderAndFooter(appState, layoutMounts, modules);
   syncServerInbox(appState);
 
   if (pathName === "/login") {

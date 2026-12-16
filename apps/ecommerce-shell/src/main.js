@@ -61,10 +61,6 @@ let currentRenderId = 0;
 let activeCleanupFunctions = [];
 const ORDER_DETAILS_ROUTE_PREFIX = "/order-details/";
 
-function setGlobalCartVariable() {
-  window.__APP_SHELL_CART__ = appState.cartItems;
-}
-
 function clearCurrentPage() {
   activeCleanupFunctions.forEach((cleanup) => {
     if (typeof cleanup === "function") {
@@ -137,7 +133,7 @@ async function renderApp() {
   }
 
   const layoutMounts = baseLayout();
-  mountHeaderAndFooter(appState, layoutMounts);
+  mountHeaderAndFooter(appState, layoutMounts, modules);
   syncServerInbox(appState);
 
   if (pathName === "/") {
@@ -200,10 +196,6 @@ async function renderApp() {
     .querySelector("#goHomeButton")
     .addEventListener("click", () => navigate("/"));
 }
-
-window.addEventListener("cart:updateGlobalCart", () => {
-  setGlobalCartVariable();
-});
 
 window.addEventListener("global:renderApp", () => {
   renderApp();

@@ -1,5 +1,5 @@
 const loadRemoteModules = Promise.all([
-  import("global_layout_header/HeaderElement"),
+  import("global_layout_header/MountHeader"),
   import("global_layout_footer/FooterElement"),
   import("product_card/ProductCard"),
   import("product_showcase/ProductShowcaseElement"),
@@ -7,6 +7,7 @@ const loadRemoteModules = Promise.all([
   import("product_details_page/ProductDetails"),
   import("banners/PromotionalBanner"),
   import("formulary/FormularySentElement"),
+  import("formulary/FaqFormulary"),
   import("checkout/CheckoutItems"),
   import("checkout/CheckoutSummary"),
   import("checkout/ApplyCoupon"),
@@ -23,6 +24,7 @@ const loadRemoteModules = Promise.all([
     productDetailsModule,
     bannersModule,
     formularySentModule,
+    faqFormularyModule,
     checkoutItemsModule,
     checkoutSummaryModule,
     applyCouponModule,
@@ -30,18 +32,19 @@ const loadRemoteModules = Promise.all([
     loginModule,
     orderDetailsModule,
   ]) => {
-    headerModule.registerHeaderElement();
     footerModule.registerFooterElement();
     productShowcaseModule.registerProductShowcaseElement();
     formularySentModule.registerFormularySentElement();
 
     return {
+      mountHeader: headerModule.mountHeader,
       mountProductCard: productCardModule.mountProductCard,
       mountProductShowcase: productShowcaseModule.mountProductShowcase,
       mountProductList: productListModule.mountProductList,
       mountProductDetails: productDetailsModule.mountProductDetails,
       mountPromotionalBanner: bannersModule.mountPromotionalBanner,
       mountFormularySent: formularySentModule.mountFormularySent,
+      mountFaqFormulary: faqFormularyModule.mountFaqFormulary,
       mountCheckoutItems: checkoutItemsModule.mountCheckoutItems,
       mountCheckoutSummary: checkoutSummaryModule.mountCheckoutSummary,
       mountApplyCoupon: applyCouponModule.mountApplyCoupon,

@@ -52,6 +52,7 @@ function clearAuthSession(appState) {
   appState.authToken = null;
   appState.currentUser = null;
   persistAuth(appState);
+  localStorage.removeItem(POST_LOGIN_REDIRECT_STORAGE_KEY);
   window.dispatchEvent(new CustomEvent("auth:changed"));
 }
 
@@ -67,13 +68,13 @@ function rememberPostLoginRedirect(redirectPath) {
   if (!redirectPath) {
     return;
   }
-  sessionStorage.setItem(POST_LOGIN_REDIRECT_STORAGE_KEY, redirectPath);
+  localStorage.setItem(POST_LOGIN_REDIRECT_STORAGE_KEY, redirectPath);
 }
 
 function consumePostLoginRedirect() {
-  const redirectPath = sessionStorage.getItem(POST_LOGIN_REDIRECT_STORAGE_KEY);
+  const redirectPath = localStorage.getItem(POST_LOGIN_REDIRECT_STORAGE_KEY);
   if (redirectPath) {
-    sessionStorage.removeItem(POST_LOGIN_REDIRECT_STORAGE_KEY);
+    localStorage.removeItem(POST_LOGIN_REDIRECT_STORAGE_KEY);
   }
   return redirectPath;
 }

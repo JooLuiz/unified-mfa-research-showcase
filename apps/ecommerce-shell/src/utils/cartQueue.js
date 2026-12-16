@@ -4,7 +4,7 @@
  *   cart changed.
  * Not in this file: The cart changes themselves (src/utils/cartChanges.js, src/utils/cartSync.js).
  * Key dependencies: window events.
- * See also: src/main.js (listens to cart:updateGlobalCart).
+ * See also: checkout CheckoutItems remote (listens to cart:updateGlobalCart).
  */
 
 let cartQueue = Promise.resolve();
@@ -23,13 +23,14 @@ function runInCartQueue(task) {
 }
 
 /**
- * Exposes the shell cart globally and announces the change.
+ * Announces the shell cart change, with the items in the event payload.
  *
  * @param {{ cartItems: object[] }} appState - Shell state.
  */
 function publishCart(appState) {
-  window.__APP_SHELL_CART__ = appState.cartItems;
-  window.dispatchEvent(new CustomEvent("cart:updateGlobalCart"));
+  window.dispatchEvent(
+    new CustomEvent("cart:updateGlobalCart", { detail: { cartItems: appState.cartItems } }),
+  );
 }
 
 export { runInCartQueue, publishCart };

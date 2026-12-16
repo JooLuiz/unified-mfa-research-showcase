@@ -1,20 +1,19 @@
 /**
  * Cart sync between tabs for the ecommerce shell.
- * Role: Gives each tab an id, shares cart changes with other tabs of this browser through a
- *   BroadcastChannel, and applies carts that come from other tabs (or the server), dropping
- *   older versions, other identities and no-op changes.
+ * Role: Gives each tab an id, remembers the cart version this tab holds, and applies carts that
+ *   come from other tabs (visitor cart in localStorage) or the server (SSE), dropping older
+ *   versions, other identities and no-op changes.
  * Not in this file: Opening the live connections (src/live/cartLive.js) or local cart changes
  *   (src/utils/cartChanges.js).
- * Key dependencies: BroadcastChannel; src/utils/cartQueue.js; src/utils/cartActions.js.
+ * Key dependencies: src/utils/cartQueue.js; src/utils/cartActions.js; src/utils/mountActions.js.
  * See also: src/commands/cartCommands.js (sends TAB_ID with each save).
  */
 
 import { runInCartQueue, publishCart } from "./cartQueue";
 import { getCartItemCount, getCartTotalValue } from "./cartActions";
+import { updateHeader } from "./mountActions";
 
 const TAB_ID = crypto.randomUUID();
-const CART_CHANNEL_NAME = "ecommerce-shell:cart";
-const cartChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel(CART_CHANNEL_NAME) : null;
 
 let lastCartUpdatedAt = null;
 
@@ -37,16 +36,6 @@ function rememberCartVersion(updatedAt) {
   lastCartUpdatedAt = updatedAt || null;
 }
 
-/**
- * Records a cart this tab just saved and shares it with the other tabs of this browser.
- *
- * @param {object} appState - Shell state.
- * @param {{ items: object[], appliedCoupon: object|null, updatedAt: string }} cart - Saved cart.
- */
-function shareSavedCart(appState, cart) {
-  rememberCartVersion(cart.updatedAt);
-  cartChannel?.postMessage({ ownerId: readCartOwnerId(appState), cart, sourceTabId: TAB_ID });
-}
 
 /**
  * Tells whether a cart version is older than the one this tab already holds.
@@ -74,14 +63,10 @@ function isSameCart(appState, cart, includesCoupon) {
  */
 function refreshCartViews(appState) {
   window.dispatchEvent(new CustomEvent("cart:remote-applied"));
-  const headerElement = document.querySelector("react-header-mfe");
-  if (headerElement?.state) {
-    headerElement.state = {
-      ...headerElement.state,
-      totalPrice: getCartTotalValue(appState),
-      itemCount: getCartItemCount(appState),
-    };
-  }
+  updateHeader({
+    totalPrice: getCartTotalValue(appState),
+    itemCount: getCartItemCount(appState),
+  });
 }
 
 /**
@@ -116,31 +101,10 @@ function applyRemoteCart(appState, cart, ownerId) {
   });
 }
 
-/**
- * Calls the handler for each cart another tab of this browser shares.
- *
- * @param {(message: { ownerId: string|null, cart: object }) => void} handler - Message handler.
- * @returns {() => void} Stops listening.
- */
-function onSharedCart(handler) {
-  if (!cartChannel) {
-    return () => {};
-  }
-  const listener = (event) => {
-    if (event.data?.sourceTabId !== TAB_ID) {
-      handler(event.data);
-    }
-  };
-  cartChannel.addEventListener("message", listener);
-  return () => cartChannel.removeEventListener("message", listener);
-}
-
 export {
   TAB_ID,
   readCartOwnerId,
   rememberCartVersion,
   isOlderCartVersion,
-  shareSavedCart,
   applyRemoteCart,
-  onSharedCart,
 };

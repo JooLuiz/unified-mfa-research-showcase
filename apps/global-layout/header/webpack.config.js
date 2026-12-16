@@ -46,7 +46,7 @@ module.exports = {
       name: "global_layout_header",
       filename: "remoteEntry.js",
       exposes: {
-        "./HeaderElement": "./src/header-element.js",
+        "./MountHeader": "./src/mount-header.js",
       },
       shared: {
         react: {

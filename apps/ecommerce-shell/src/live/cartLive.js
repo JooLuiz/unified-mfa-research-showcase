@@ -2,8 +2,8 @@
  * Live cart for the ecommerce shell.
  * Role: Keeps the cart in step with the user's other tabs and devices: follows cart.changed on
  *   the private `cart` SSE channel while logged in (reloading the saved cart after a reconnect,
- *   since events sent while offline are lost), applies carts shared by other tabs of this
- *   browser, and follows logins and logouts made in another tab (storage event).
+ *   since events sent while offline are lost), applies the visitor cart changed by other tabs of
+ *   this browser, and follows logins and logouts made in another tab (storage event).
  * Not in this file: Applying a cart (src/utils/cartSync.js) or local cart changes (src/utils/cartChanges.js).
  * Key dependencies: Mock data service GET /api/events?channels=cart&token=... and GET /api/cart.
  * See also: src/main.js (starts it and calls syncCartLive on auth changes).
@@ -13,6 +13,7 @@ import {
   MOCK_API_BASE_URL,
   AUTH_TOKEN_STORAGE_KEY,
   AUTH_USER_STORAGE_KEY,
+  VISITOR_CART_STORAGE_KEY,
 } from "../utils/constants";
 import { readStoredAuth } from "../utils/authActions";
 import { loadInitialCart } from "../utils/cartChanges";
@@ -23,7 +24,6 @@ import {
   readCartOwnerId,
   rememberCartVersion,
   applyRemoteCart,
-  onSharedCart,
 } from "../utils/cartSync";
 
 let eventSource = null;
@@ -87,7 +87,7 @@ function syncCartLive(appState) {
 }
 
 /**
- * Starts listening to other tabs of this browser (shared carts and logout). Runs once.
+ * Starts listening to other tabs of this browser (visitor cart, login and logout). Runs once.
  *
  * @param {object} appState - Shell state.
  */
@@ -96,8 +96,11 @@ function startCartLive(appState) {
     return;
   }
   started = true;
-  onSharedCart(({ ownerId, cart }) => void applyRemoteCart(appState, cart, ownerId));
   window.addEventListener("storage", (event) => {
+    if (event.key === VISITOR_CART_STORAGE_KEY) {
+      applyVisitorCartFromOtherTab(appState, event.newValue);
+      return;
+    }
     const loggedOutElsewhere =
       event.key === AUTH_TOKEN_STORAGE_KEY && event.newValue === null && appState.authToken;
     if (loggedOutElsewhere) {
@@ -111,6 +114,28 @@ function startCartLive(appState) {
       void adoptSessionFromOtherTab(appState);
     }
   });
+}
+
+/**
+ * Applies the visitor cart another tab of this browser just stored. Logged-in tabs ignore it
+ * (their cart comes from SSE cart.changed), and a removed key (merged on login) is skipped.
+ *
+ * @param {object} appState - Shell state.
+ * @param {string|null} storedValue - New value of the visitor cart key.
+ */
+function applyVisitorCartFromOtherTab(appState, storedValue) {
+  if (storedValue === null || appState.authToken) {
+    return;
+  }
+  let items;
+  try {
+    items = JSON.parse(storedValue);
+  } catch {
+    return;
+  }
+  if (Array.isArray(items)) {
+    void applyRemoteCart(appState, { items }, null);
+  }
 }
 
 /**

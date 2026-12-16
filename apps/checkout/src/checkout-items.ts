@@ -30,16 +30,11 @@ type ProductsById = Record<string, Product>;
 
 type CheckoutItemsProps = {
   productsById: ProductsById;
+  cartItems?: unknown;
   apiBaseUrl?: string;
   onQuantityChange?: (productId: string, quantity: number) => void;
   onRemoveItem?: (productId: string) => void;
 };
-
-declare global {
-  interface Window {
-    __APP_SHELL_CART__?: unknown;
-  }
-}
 
 const DEFAULT_API_BASE_URL = "http://localhost:4000/api";
 
@@ -65,13 +60,12 @@ function isCartItem(value: unknown): value is CartItem {
   return Number.isFinite(parsedQuantity) && parsedQuantity >= 1;
 }
 
-function readCartItemsFromGlobalState(): CartItem[] {
-  const globalCart = window.__APP_SHELL_CART__;
-  if (!Array.isArray(globalCart)) {
+function normalizeCartItems(value: unknown): CartItem[] {
+  if (!Array.isArray(value)) {
     return [];
   }
 
-  return globalCart
+  return value
     .filter(isCartItem)
     .map((cartItem) => ({
       productId: cartItem.productId,
@@ -234,17 +228,19 @@ export function mountCheckoutItems(
     });
   };
 
-  const syncCartItemsFromGlobalState = (): void => {
+  let latestCartItems = normalizeCartItems(props.cartItems);
+
+  const syncCartItems = (): void => {
     if (!componentRef) {
       return;
     }
-    const cartItems = readCartItemsFromGlobalState();
-    componentRef.setInput("cartItems", cartItems);
-    syncStockWatches(cartItems);
+    componentRef.setInput("cartItems", latestCartItems);
+    syncStockWatches(latestCartItems);
   };
 
-  const handleGlobalCartUpdated = (): void => {
-    syncCartItemsFromGlobalState();
+  const handleGlobalCartUpdated = (event: Event): void => {
+    latestCartItems = normalizeCartItems((event as CustomEvent).detail?.cartItems);
+    syncCartItems();
   };
 
   window.addEventListener("cart:updateGlobalCart", handleGlobalCartUpdated);
@@ -257,7 +253,7 @@ export function mountCheckoutItems(
 
     applicationRef = nextApplicationRef;
     componentRef = applicationRef.bootstrap(CheckoutItemsComponent, containerElement);
-    syncCartItemsFromGlobalState();
+    syncCartItems();
     componentRef.setInput("productsById", props.productsById ?? {});
 
     componentRef.instance.quantityChange.subscribe((payload) => {

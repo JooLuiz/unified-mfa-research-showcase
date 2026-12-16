@@ -87,26 +87,24 @@ function openNotificationLink(link, notificationId) {
 }
 
 /**
- * Mounts the bell into the header slot, replacing any earlier bell.
+ * Mounts the bell into the header slot, replacing any earlier bell. Passed to the header as its
+ * onNotificationsSlot callback.
  *
- * @param {HTMLElement} headerElement - The react-header-mfe element (before it is attached).
+ * @param {HTMLElement} slotElement - Slot element the header gives.
  * @returns {void}
  */
-function attachNotificationBell(headerElement) {
-  headerElement.addEventListener("host:notifications-slot", (event) => {
-    const slotElement = event.detail?.element;
-    if (!slotElement) {
-      return;
-    }
-    notificationModules
-      .then((modules) => {
-        unmountNotificationBell();
-        unmountCurrentBell = modules.mountNotificationBell(slotElement, {
-          onOpenLink: (link) => openNotificationLink(link),
-        });
-      })
-      .catch(warnUnavailable);
-  });
+function handleNotificationsSlot(slotElement) {
+  if (!slotElement) {
+    return;
+  }
+  notificationModules
+    .then((modules) => {
+      unmountNotificationBell();
+      unmountCurrentBell = modules.mountNotificationBell(slotElement, {
+        onOpenLink: (link) => openNotificationLink(link),
+      });
+    })
+    .catch(warnUnavailable);
 }
 
 /**
@@ -132,4 +130,4 @@ async function renderNotificationsPage(pageMount, cleanupFunctions) {
   }
 }
 
-export { syncServerInbox, openNotificationLink, attachNotificationBell, renderNotificationsPage };
+export { syncServerInbox, openNotificationLink, handleNotificationsSlot, renderNotificationsPage };

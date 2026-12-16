@@ -247,28 +247,11 @@ class HeaderElement extends HTMLElement {
         itemCount={itemCount}
         isAuthenticated={isAuthenticated}
         currentUserName={currentUserName}
-        onNavigate={(path) => {
-          this.dispatchEvent(
-            new CustomEvent("host:navigate", {
-              detail: { path },
-              bubbles: true,
-            }),
-          );
-        }}
-        onLogout={() => {
-          this.dispatchEvent(
-            new CustomEvent("host:logout", {
-              bubbles: true,
-            }),
-          );
-        }}
-        onNotificationsSlot={(slotElement) => {
-          this.dispatchEvent(
-            new CustomEvent("host:notifications-slot", {
-              detail: { element: slotElement },
-            }),
-          );
-        }}
+        onNavigate={(path) => this.hostCallbacks?.onNavigate?.(path)}
+        onLogout={() => this.hostCallbacks?.onLogout?.()}
+        onNotificationsSlot={(slotElement) =>
+          this.hostCallbacks?.onNotificationsSlot?.(slotElement)
+        }
       />,
     );
   }

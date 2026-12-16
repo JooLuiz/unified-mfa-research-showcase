@@ -1,6 +1,7 @@
 import { isAuthenticated } from "./authActions";
 import { navigate } from "./navigate";
-import { attachNotificationBell } from "../notifications/serverInbox";
+import { handleNotificationsSlot } from "../notifications/serverInbox";
+import loadRemoteModules from "./loadRemoteModules";
 
 function buildHeaderState(appState) {
   return {
@@ -14,11 +15,8 @@ function buildHeaderState(appState) {
 }
 
 function createHeaderApp() {
-  let headerElement = null;
-  let onHostNavigate = null;
-  let onHostLogout = null;
+  let headerHandle = null;
   let onAuthChanged = null;
-  let storedAppState = null;
 
   function bootstrap() {
     return Promise.resolve();
@@ -26,55 +24,30 @@ function createHeaderApp() {
 
   function mount(mountProps) {
     const { appState, domElement } = mountProps;
-    storedAppState = appState;
 
-    headerElement = document.createElement("react-header-mfe");
-    headerElement.state = buildHeaderState(appState);
-
-    onHostNavigate = (event) => {
-      const targetPath = event?.detail?.path;
-      if (typeof targetPath === "string") {
-        navigate(targetPath);
-      }
-    };
-    onHostLogout = () => {
-      window.dispatchEvent(new CustomEvent("auth:logout-request"));
-    };
-    onAuthChanged = () => {
-      if (headerElement && storedAppState) {
-        headerElement.state = buildHeaderState(storedAppState);
-      }
-    };
-
-    headerElement.addEventListener("host:navigate", onHostNavigate);
-    headerElement.addEventListener("host:logout", onHostLogout);
-    window.addEventListener("auth:changed", onAuthChanged);
-
-    attachNotificationBell(headerElement);
-    domElement.appendChild(headerElement);
-    return Promise.resolve();
+    return loadRemoteModules.then((modules) => {
+      headerHandle = modules.mountHeader(domElement, {
+        state: buildHeaderState(appState),
+        onNavigate: (targetPath) => {
+          if (typeof targetPath === "string") {
+            navigate(targetPath);
+          }
+        },
+        onLogout: () => window.dispatchEvent(new CustomEvent("auth:logout-request")),
+        onNotificationsSlot: handleNotificationsSlot,
+      });
+      onAuthChanged = () => headerHandle?.update(buildHeaderState(appState));
+      window.addEventListener("auth:changed", onAuthChanged);
+    });
   }
 
   function unmount() {
-    if (headerElement) {
-      if (onHostNavigate) {
-        headerElement.removeEventListener("host:navigate", onHostNavigate);
-      }
-      if (onHostLogout) {
-        headerElement.removeEventListener("host:logout", onHostLogout);
-      }
-      if (headerElement.parentNode) {
-        headerElement.parentNode.removeChild(headerElement);
-      }
-    }
+    headerHandle?.unmount();
     if (onAuthChanged) {
       window.removeEventListener("auth:changed", onAuthChanged);
     }
-    headerElement = null;
-    onHostNavigate = null;
-    onHostLogout = null;
+    headerHandle = null;
     onAuthChanged = null;
-    storedAppState = null;
     return Promise.resolve();
   }
 

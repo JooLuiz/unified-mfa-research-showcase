@@ -1,10 +1,9 @@
 import { isAuthenticated } from "./authActions";
 import { navigate } from "./navigate";
-import { attachNotificationBell } from "../notifications/serverInbox";
+import { handleNotificationsSlot } from "../notifications/serverInbox";
 
-function mountHeaderAndFooter(appState, layoutMounts) {
-  const headerElement = document.createElement("react-header-mfe");
-  headerElement.state = {
+function buildHeaderState(appState) {
+  return {
     appType: "admin",
     totalPrice: 0,
     itemCount: 0,
@@ -12,14 +11,15 @@ function mountHeaderAndFooter(appState, layoutMounts) {
     currentUserName:
       appState.currentUser?.fullName || appState.currentUser?.username || "",
   };
-  headerElement.addEventListener("host:navigate", (event) => {
-    navigate(event.detail.path);
+}
+
+function mountHeaderAndFooter(appState, layoutMounts, modules) {
+  modules.mountHeader(layoutMounts.headerMount, {
+    state: buildHeaderState(appState),
+    onNavigate: (path) => navigate(path),
+    onLogout: () => window.dispatchEvent(new CustomEvent("auth:logout-request")),
+    onNotificationsSlot: handleNotificationsSlot,
   });
-  headerElement.addEventListener("host:logout", () => {
-    window.dispatchEvent(new CustomEvent("auth:logout-request"));
-  });
-  attachNotificationBell(headerElement);
-  layoutMounts.headerMount.appendChild(headerElement);
 
   const footerElement = document.createElement("vue-footer-mfe");
   footerElement.setAttribute(

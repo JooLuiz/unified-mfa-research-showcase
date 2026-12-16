@@ -70,7 +70,9 @@ function mountSummaryForCart(appState, checkoutSummaryMount, modules) {
 
       appState.cartItems = [];
       appState.appliedCoupon = null;
-      window.dispatchEvent(new CustomEvent("cart:updateGlobalCart"));
+      window.dispatchEvent(
+        new CustomEvent("cart:updateGlobalCart", { detail: { cartItems: appState.cartItems } }),
+      );
       notify({
         type: "success",
         title: "Order placed",
@@ -155,6 +157,7 @@ async function renderCheckoutPage(appState, pageMount, modules, activeCleanupFun
   activeCleanupFunctions.push(
     modules.mountCheckoutItems(checkoutItemsMount, {
       productsById: appState.productsById,
+      cartItems: appState.cartItems,
       apiBaseUrl: MOCK_API_BASE_URL,
       onQuantityChange: async (productId, quantity) => {
         await changeCartQuantity(appState, productId, quantity);
