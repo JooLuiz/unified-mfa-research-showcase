@@ -1,6 +1,8 @@
 # Métodos de Comunicação
 
-Este documento lista todos os canais que os apps usam para falar entre si e com o mock-data-service, e como cada canal muda entre as branches de comparação. Os ids de ação se referem a [AÇÕES.md](./AÇÕES.md).
+Este documento resume todos os canais que os apps usam para falar entre si e com o mock-data-service, com uma coluna por branch documentada. Ele é igual em todas as branches documentadas, e a `main` é a fonte. Os detalhes de cada canal (contratos, endpoints, frames de atualização ao vivo, chaves de storage, URLs e os canais que cada app usa) ficam em [DETALHES_DA_COMUNICAÇÃO.md](./DETALHES_DA_COMUNICAÇÃO.md); cada branch mantém a sua própria versão desse arquivo, e os links abaixo apontam para a da `main`. Os ids de ação se referem a [AÇÕES.md](./AÇÕES.md).
+
+[Métodos por branch](#métodos-por-branch) conta os métodos que cada branch usa e mostra quais ela removeu. [Canais por assunto](#canais-por-assunto) mostra o que trafega em cada canal.
 
 ## Legenda
 
@@ -10,181 +12,61 @@ Este documento lista todos os canais que os apps usam para falar entre si e com 
 | v01 | `mesh/mesh-frontend-with-vanilla-gateway-version-01` |
 | v02 | `mesh/mesh-frontend-with-vanilla-gateway-version-02` |
 | v03 | `mesh/mesh-frontend-with-vanilla-gateway-version-03` |
+| raw/main | `raw/main` |
+| raw/minimal/main | `raw/minimal/main` |
 
 - 🟦 = igual à `main`.
-- 🟧 = diferente da `main`; a célula diz como.
-- Os contratos são escritos como `topic:event`. O mesmo nome é usado em todas as branches; só o canal por baixo muda.
-- As restrições por branch vêm de `.claude/rules/communication-methods-restrictions-on-mesh-branches.md`:
+- 🟧 = usado, mas de forma diferente da `main`; a célula diz como.
+- 🟥 = removido: a `main` usa, esta branch não; a célula diz o que o substituiu.
+- 🟩 = adicionado: a `main` não usa, esta branch usa.
+- — = não usado aqui nem na `main`.
+- Os marcadores comparam todas as colunas com a `main`, inclusive as colunas raw.
+- Na `main` e nas `mesh/*`, os contratos são escritos como `topic:event`. O mesmo nome é usado nessas branches; só o canal por baixo muda. As branches raw não têm contratos: cada app chama o seu canal direto.
+
+## Restrições por branch
+
+- `main`: nenhuma. Eventos de window, `postMessage`, `EventSource` e HTTP são usados por design.
+- De `.claude/rules/communication-methods-restrictions-on-mesh-branches.md`:
   - v01: sem relays de CustomEvent, sem `postMessage`, sem `EventSource`.
   - v02: v01 mais sem `BroadcastChannel`.
   - v03: v02 mais sem HTTP do código cliente para o mock-data-service.
+- raw/main: sem `packages/` compartilhados. Cada app chama `fetch`, `EventSource`, eventos de window e `postMessage` direto.
+- raw/minimal/main (o seu `minimal-communication.md`): só props e callbacks de mount, `CustomEvent` na window, `postMessage` entre uma página de iframe e o remote dono dela, HTTP, SSE, URL e histórico, e `localStorage` com o seu evento `storage`. Sem eventos de elemento como API shell ↔ remote, sem `BroadcastChannel`, sem `sessionStorage`, sem globais na `window`.
 
-## 1. Matriz resumo
+## Métodos por branch
 
-| Canal | main | v01 | v02 | v03 | Ações |
-| --- | --- | --- | --- | --- | --- |
-| Eventos do shell (render, auth, carrinho, notificações) | `CustomEvent` na window | 🟧 Event Mesh, escopo `local` | 🟧 Event Mesh, `local` | 🟧 Event Mesh, `local` | `*.render-requested`, `header.logout`, `login.submit`, `product-card.add-to-cart`, `pdp.add-to-cart`, `*.notification-toast` |
-| Contratos de página (intenções remote → shell) | `CustomEvent` na window (`topic:event`) | 🟧 Event Mesh, `local` | 🟧 Event Mesh, `local` | 🟧 Event Mesh, `local` | `plp.filters-*`, `plp.tag-remove`, `product-card.open`, `banner.apply-promotion`, `checkout.*`, `account.*-save`, `posts.*` |
-| Eventos do elemento header | `host:navigate` / `host:logout` no elemento | 🟧 publica `navigation:path-requested` / `auth:logout-requested` | 🟧 igual à v01 | 🟧 igual à v01 | `header.*` |
-| Fronteira do iframe | `window.postMessage` | 🟧 `createIframeBridge` sobre Event Mesh (`distributed`) | 🟧 igual à v01 | 🟧 igual à v01 | `formulary.*`, `checkout.empty-*` |
-| Requisições ao servidor | HTTP (`fetch`) | 🟧 comandos do gateway para escritas e estado ao vivo; HTTP mantido para leituras | 🟧 igual à v01 | 🟧 tudo por comandos do gateway, sem HTTP | todo `*.load`, `login.submit`, `checkout.place-order`, `order-details.*`, `notifications.mark-*`, `*-export-csv` |
-| Atualizações ao vivo | `EventSource` (SSE), com troca de ticket | 🟧 pushes do gateway na conexão mesh | 🟧 igual à v01 | 🟧 igual à v01 (tickets também pelo gateway) | `*.stock-watch`, `*.status-live`, `posts.likes-watch`, `notifications.inbox-live`, `*.session-revoked`, `admin.tables-live`, `social.posts-live`, `eco.cart-live` |
-| Carrinho entre abas | push do servidor + `BroadcastChannel` + evento `storage` | 🟦 push + `BroadcastChannel` + `storage` | 🟧 só push + `storage` | 🟧 só push + `storage` | `eco.cart-live` |
-| Web storage | `localStorage` / `sessionStorage` | 🟦 | 🟦 | 🟦 | `login.submit`, `header.cart`, `plp.filters-*`, `social.posts-go-to-login` |
-| Estado global | `window.__APP_SHELL_CART__` | 🟦 | 🟦 | 🟦 | `eco.cart-load`, `checkout.*` |
-| URL, histórico, query params | `pushState`, single-spa, `location.assign` | 🟦 | 🟦 | 🟦 | `*-open`, `*-back`, `*-continue-shopping`, `*.not-found-home`, `product-card.open` (social) |
+Uma linha por método de comunicação. Uma célula 🟥 diz o que substituiu o método naquela branch.
 
-## 2. Eventos do shell
+| Método | main | v01 | v02 | v03 | raw/main | raw/minimal/main | Detalhes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Props e callbacks de mount | alguns callbacks: `onLoginSuccess`, `onCancel`, `onGoShopping`, `onPostClick`, `onOpenLink` | 🟧 só `onPostClick` e `onOpenLink`; o login e o checkout vazio usam Event Mesh | 🟧 igual à v01 | 🟧 igual à v01 | 🟧 toda intenção remote → shell é um callback | 🟧 igual à raw/main, mais o header (`onNavigate`, `onLogout`) | sem seção única; veja as colunas de disparo em [AÇÕES.md](./AÇÕES.md) |
+| `CustomEvent` na window | eventos do shell e contratos de página | 🟥 → Event Mesh, escopo `local` | 🟥 → Event Mesh | 🟥 → Event Mesh | 🟦 | 🟦 | [§1](./DETALHES_DA_COMUNICAÇÃO.md#1-eventos-do-shell), [§2](./DETALHES_DA_COMUNICAÇÃO.md#2-contratos-de-página) |
+| `CustomEvent` de elemento (header `host:*`) | `host:navigate`, `host:logout` | 🟥 → Event Mesh (`navigation:path-requested`, `auth:logout-requested`) | 🟥 → Event Mesh | 🟥 → Event Mesh | 🟦 | 🟥 → callbacks do `mountHeader` | [§3](./DETALHES_DA_COMUNICAÇÃO.md#3-eventos-do-elemento-header) |
+| `postMessage` | fronteira do iframe | 🟥 → `createIframeBridge` sobre Event Mesh | 🟥 → ponte de iframe | 🟥 → ponte de iframe | 🟦 | 🟧 só entre a página do iframe e o remote dono dela | [§4](./DETALHES_DA_COMUNICAÇÃO.md#4-fronteira-do-iframe) |
+| HTTP `fetch` | toda requisição ao servidor | 🟧 só leituras; escritas e estado ao vivo vão para o gateway | 🟧 igual à v01 | 🟥 → comandos do gateway | 🟦 | 🟦 | [§5](./DETALHES_DA_COMUNICAÇÃO.md#5-requisições-ao-servidor) |
+| SSE `EventSource` | atualizações ao vivo, com troca de ticket | 🟥 → pushes do gateway | 🟥 → pushes do gateway | 🟥 → pushes do gateway | 🟧 um único endpoint `GET /events?channels=…`, token na query | 🟧 igual à raw/main | [§6](./DETALHES_DA_COMUNICAÇÃO.md#6-atualizações-ao-vivo) |
+| Event Mesh (conexão com o gateway) | — | 🟩 eventos do shell, contratos de página, ponte de iframe, escritas, pushes | 🟩 igual à v01 | 🟩 igual à v01, mais todas as leituras | — | — | as colunas mesh de todas as seções |
+| `BroadcastChannel` | carrinho entre abas | 🟦 | 🟥 → push do servidor + `storage` | 🟥 → push do servidor + `storage` | 🟦 | 🟥 → SSE `cart.changed` + `storage` | [§7](./DETALHES_DA_COMUNICAÇÃO.md#7-carrinho-entre-abas) |
+| `localStorage` | sessão, filtros, ordenação | 🟦 | 🟦 | 🟦 | 🟦 | 🟦 | [§8](./DETALHES_DA_COMUNICAÇÃO.md#8-web-storage-estado-global-url-iguais-na-main-e-em-todas-as-mesh) |
+| Evento `storage` | logout em outra aba | 🟦 | 🟦 | 🟦 | 🟦 | 🟦 | [§7](./DETALHES_DA_COMUNICAÇÃO.md#7-carrinho-entre-abas) |
+| `sessionStorage` | redirect pós-login | 🟦 | 🟦 | 🟦 | 🟦 | 🟥 → `localStorage` | [§8](./DETALHES_DA_COMUNICAÇÃO.md#8-web-storage-estado-global-url-iguais-na-main-e-em-todas-as-mesh) |
+| Global na window (`__APP_SHELL_CART__`) | carrinho atual | 🟦 | 🟦 | 🟦 | 🟦 | 🟥 → prop `cartItems` | [§8](./DETALHES_DA_COMUNICAÇÃO.md#8-web-storage-estado-global-url-iguais-na-main-e-em-todas-as-mesh) |
+| URL e histórico | `pushState`, single-spa, `location.assign` | 🟦 | 🟦 | 🟦 | 🟦 | 🟦 | [§8](./DETALHES_DA_COMUNICAÇÃO.md#8-web-storage-estado-global-url-iguais-na-main-e-em-todas-as-mesh) |
+| **Métodos usados** | **12** | **9** | **8** | **7** | **12** | **8** | — |
 
-Mapeados no `src/events/eventBus.js` de cada shell (`WINDOW_EVENT_BY_CONTRACT`). Nas branches mesh, o mesmo arquivo encapsula o cliente Event Mesh e publica com escopo `local`.
+## Canais por assunto
 
-| Contrato | O que é enviado | Método na main | v01 / v02 / v03 | Ações |
-| --- | --- | --- | --- | --- |
-| `navigation:render-requested` | Renderizar a rota atual de novo | `global:renderApp` | 🟧 mesh `local` | `eco.render-requested`, `admin.render-requested`, `social.render-requested` |
-| `auth:session-changed` | Login, logout ou atualização do perfil | `auth:changed` | 🟧 mesh `local` | `login.submit` |
-| `auth:logout-requested` | Usuário pediu logout | `auth:logout-request` | 🟧 mesh `local` | `header.logout`, `*.account-sign-out-everywhere`, `*.session-revoked` |
-| `cart:item-add-requested` | `{ productId, quantity }` | `cart:add-item` | 🟧 mesh `local` | `product-card.add-to-cart`, `pdp.add-to-cart` |
-| `cart:changed` | Array completo do carrinho | `cart:updateGlobalCart` | 🟧 mesh `local` | `checkout.coupon-apply`, `eco.cart-load` |
-| `notifications:raised` | Toast `{ type, title, message, durationMs? }` | `{shell}:notification` (um nome por shell) | 🟧 mesh `local`, um nome para todos os shells | `eco/admin/social.notification-toast` |
+O que trafega em cada canal, por branch.
 
-## 3. Contratos de página
-
-`packages/server-events/src/createPageEvents.js`. Um contrato é de página quando o topic é `catalog`, `community` ou `checkout`, ou quando é `cart:item-update/remove-requested` ou `account:*-save-requested`. Na `main`, o nome do evento na window é `topic:event` (exceto os dois nomes legados de carrinho acima). Na mesh, o mesmo caminho encapsula o cliente Event Mesh.
-
-| Contrato | Publicado por | Tratado por | Ações |
-| --- | --- | --- | --- |
-| `catalog:filters-apply-requested` | product-list-page | ecommerce-shell | `plp.filters-apply`, `plp.filters-clear`, `plp.tag-remove` |
-| `catalog:product-open-requested` | product-card | shell do ecommerce / social | `product-card.open`, `product-card.action-open-product` |
-| `catalog:promotion-applied` | banners | shell do ecommerce / social | `banner.apply-promotion` |
-| `cart:item-update-requested` | checkout | ecommerce-shell | `checkout.item-qty` |
-| `cart:item-remove-requested` | checkout | ecommerce-shell | `checkout.item-remove` |
-| `checkout:coupon-applied` | checkout | ecommerce-shell | `checkout.coupon-apply` |
-| `checkout:place-order-requested` | checkout | ecommerce-shell | `checkout.place-order` |
-| `account:profile-save-requested` | account | shell | `account.profile-save` |
-| `account:address-save-requested` | account | shell | `account.address-save` |
-| `community:post-liked` | social-media-posts | social-media-shell | `posts.like-toggle` |
-| `community:author-selected` | social-media-posts | social-media-shell (handler vazio) | `posts.author-select` |
-
-Todas as linhas: main = `CustomEvent` na window; 🟧 v01/v02/v03 = Event Mesh `local`.
-
-## 4. Eventos do elemento header
-
-| main | v01 / v02 / v03 | Ações |
-| --- | --- | --- |
-| `CustomEvent` `host:navigate` no elemento header; o shell chama `navigate(path)` | 🟧 o header publica `navigation:path-requested` | `header.logo`, `header.nav-link`, `header.account`, `header.login`, `header.cart` |
-| `host:logout` no elemento header; o shell publica `auth:logout-requested` | 🟧 o header publica `auth:logout-requested` direto | `header.logout` |
-
-## 5. Fronteira do iframe
-
-`packages/server-events/src/createFrameMessageEvents.js` mantém o caminho em todas as branches.
-
-| Contrato (`iframe-bridge`) | Tipo `postMessage` na main | v01 / v02 / v03 | Ações |
-| --- | --- | --- | --- |
-| `resized` | `iframe:resize` | 🟧 `createIframeBridge`, roteado pelo gateway (`distributed`) | `formulary.resize`, `checkout.empty-resize` |
-| `faq-submitted` | `faq:form-submitted` | 🟧 igual | `formulary.faq-submit` |
-| `post-submitted` | `post:form-submitted` | 🟧 igual | `formulary.post-submit` |
-| `go-shopping` | `checkout:go-shopping` | 🟧 igual | `checkout.empty-go-shopping` |
-
-## 6. Requisições ao servidor
-
-Os clientes chamam `transport.request(topic, event, payload)`. Os descritores compartilhados ficam em `packages/server-events/src/{catalog,post,account,order,event}Endpoints.js`; os exclusivos de cada shell, em `apps/*/src/events/eventEndpoints.js`. Só `packages/server-events` chama `fetch`.
-
-- **HTTP** = `fetch` para o mock-data-service.
-- **GW** = comando do gateway pela conexão Event Mesh.
-
-| Requisição | main | v01 | v02 | v03 | Ações |
-| --- | --- | --- | --- | --- | --- |
-| `catalog:products-list` | `GET /products?…` | 🟦 HTTP | 🟦 HTTP | 🟧 GW | `plp.load`, `plp.sort`, `eco.catalog-load`, `social.feed-load` |
-| `catalog:product-get` | `GET /products/:id` | 🟦 HTTP | 🟦 HTTP | 🟧 GW | `pdp.load` |
-| `catalog:categories-list` | `GET /categories` | 🟦 HTTP | 🟦 HTTP | 🟧 GW | `plp.load` |
-| `catalog:showcases-list` / `showcase-get` | `GET /showcases[/:id]` | 🟦 HTTP | 🟦 HTTP | 🟧 GW | `eco.catalog-load`, `showcase.load`, `social.feed-load` |
-| `catalog:banners-list` / `banner-get` | `GET /banners[/:id]` | 🟦 HTTP | 🟦 HTTP | 🟧 GW | `eco.catalog-load`, `banner.load`, `social.feed-load` |
-| `community-posts:list` / `get` | `GET /posts[/:id]` | 🟦 HTTP | 🟦 HTTP | 🟧 GW | `social.feed-load`, `single-post.load` |
-| `auth:login` | `POST /auth/login` | 🟦 HTTP | 🟦 HTTP | 🟧 GW | `login.submit` |
-| `account:me` | `GET /users/me` | 🟦 HTTP | 🟦 HTTP | 🟧 GW | `*.account-load` |
-| `account:update` | `PUT /users/me` | 🟦 HTTP | 🟦 HTTP | 🟧 GW | `account.profile-save`, `account.address-save` |
-| `orders:list` / `get` | `GET /orders[/:id]` | 🟦 HTTP | 🟦 HTTP | 🟧 GW | `eco.account-orders-load`, `order-details.load` |
-| `admin-orders:list` / `admin-posts:list` | `GET /admin/orders`, `/admin/posts` | 🟦 HTTP | 🟦 HTTP | 🟧 GW | `admin.*-load`, `admin.dashboard-load` |
-| `session:sign-out-everywhere` | `POST /auth/sign-out-everywhere` | 🟦 HTTP | 🟦 HTTP | 🟧 GW | `*.account-sign-out-everywhere` |
-| `notification-inbox:fetch` | `GET /notifications` | 🟦 HTTP | 🟦 HTTP | 🟧 GW | `notifications.inbox-live` |
-| `cart:fetch` | `GET /cart` | 🟦 HTTP | 🟦 HTTP | 🟧 GW | `eco.cart-load` |
-| `faq:submit` | `POST /faq` | 🟦 HTTP | 🟦 HTTP | 🟧 GW | `formulary.faq-submit` |
-| `community-posts:create` | `POST /posts` | 🟦 HTTP | 🟦 HTTP | 🟧 GW | `formulary.post-submit` |
-| `cart:save` | `PUT /cart` | 🟧 GW | 🟧 GW | 🟧 GW | `*.add-to-cart`, `checkout.item-*`, `checkout.coupon-apply` |
-| `stock:reserve` | `POST /stock/reservations` | 🟧 GW | 🟧 GW | 🟧 GW | `*.add-to-cart` |
-| `stock:set` | `PUT /stock/reservations` | 🟧 GW, enviado como `stock:release` | 🟧 igual | 🟧 igual | `checkout.item-qty`, `checkout.item-remove` |
-| `stock:watching` | `PUT /stock/watching` | 🟧 publish no GW | 🟧 igual | 🟧 igual | `*.stock-watch` |
-| `orders:place` | `POST /orders` | 🟧 GW (`orders:requested`) | 🟧 igual | 🟧 igual | `checkout.place-order` |
-| `orders:status-change` | `PUT /orders/:id/status` | 🟧 GW | 🟧 GW | 🟧 GW | `order-details.ship/cancel/deliver/*-cancellation` |
-| `community-likes:toggle` | `POST /posts/:id/like` | 🟧 GW | 🟧 GW | 🟧 GW | `posts.like-toggle`, `single-post.like` |
-| `notification-inbox:mark-read` / `mark-all-read` | `PUT /notifications/…/read` | 🟧 GW | 🟧 GW | 🟧 GW | `notifications.mark-read`, `notifications.mark-all-read` |
-| `exports:csv` | `GET /exports/{orders,posts}.csv` | 🟧 job no GW (`exports:requested`) + HTTP `GET /exports/:jobId/download` | 🟧 igual à v01 | 🟧 job no GW, CSV entregue pela mesh | `eco.account-export-csv`, `social.account-export-csv` |
-| `auth:connection-ticket` | — | — | — | 🟧 só GW (a v03 não abre rota HTTP de ticket) | — |
-
-> O AÇÕES.md diz que o export CSV do social na v01 ainda é HTTP puro. No código da v01, `apps/social-media-shell/src/events/eventEndpoints.js` já pede um job de export pelo gateway e baixa por HTTP, igual ao ecommerce.
-
-## 7. Atualizações ao vivo
-
-Na `main`, `packages/server-events/src/openEventConnection.js` abre streams `EventSource`. Streams autenticados primeiro pegam um ticket de uso único (`POST …/connection-tickets`). 🟧 Na v01/v02/v03, o mesmo caminho assina os pushes do gateway na única conexão Event Mesh; não existe `EventSource`.
-
-| Contrato | Stream na main (evento SSE) | Consumidores | Ações |
-| --- | --- | --- | --- |
-| `stock:changed`, `stock:ready` | `/stock/stream?sessionId=` (`stock_changed`, `stock_stream_ready`) | product-card, product-details-page, checkout | `product-card.stock-watch`, `pdp.stock-watch`, `checkout.stock-watch` |
-| `orders:status-changed` | `/orders/stream`, `/admin/orders/stream` (`orders.status-changed`) | order-details, tabela de pedidos do admin | `order-details.status-live`, `admin.tables-live` |
-| `community-likes:changed` | stream de curtidas (`community.post-likes-changed`) | social-media-posts, single-post | `posts.likes-watch`, `single-post.like` |
-| `community-posts:created` | `/posts/stream` (`community.post-created`) | social-media-shell | `social.posts-live` |
-| `session:revoked` | `/auth/session-stream` (`session.revoked`) | todos os shells | `eco/admin/social.session-revoked` |
-| `notification-inbox:changed` | `/notifications/stream?shell=` (`notification-inbox.changed`) | notifications, shells | `notifications.inbox-live`, `*.notification-toast` |
-| `admin-live:order-created` / `post-created` / `likes-changed` | `/admin/events` (`order_created`, `post_created`, `community.post-likes-changed`) | admin-shell | `admin.tables-live`, `admin.dashboard-load` |
-| `cart:live-changed` | `/cart/events` (`cart_changed`) | ecommerce-shell | `eco.cart-live` |
-
-## 8. Carrinho entre abas
-
-`apps/ecommerce-shell/src/utils/cartSync.js`.
-
-| Mecanismo | main | v01 | v02 | v03 |
-| --- | --- | --- | --- | --- |
-| Push do servidor `cart:live-changed` | SSE `/cart/events` | 🟧 push do gateway | 🟧 push do gateway | 🟧 push do gateway |
-| `BroadcastChannel` entre abas | sim | 🟦 sim | 🟧 removido | 🟧 removido |
-| Evento nativo `storage` (logout em outra aba) | sim | 🟦 | 🟦 | 🟦 |
-
-## 9. Web storage, estado global, URL (iguais em todas as branches)
-
-| Item | Dono | Uso | Ações |
-| --- | --- | --- | --- |
-| `{shell}:auth-token`, `{shell}:auth-user` (localStorage) | `src/notifications/sessionState.js` de cada shell | Restaura a sessão no boot | `login.submit`, `header.logout` |
-| `ecommerce-shell:plp-filters` (localStorage) | `src/utils/PLPFilterActions.js` | Restaura os últimos filtros da PLP | `plp.filters-apply`, `plp.filters-clear`, `plp.tag-remove` |
-| `{shell}:post-login-redirect` (sessionStorage) | `sessionState.js` | Para onde ir depois do login | `header.cart`, `social.posts-go-to-login`, `login.submit` |
-| `window.__APP_SHELL_CART__` | `main.js`, `cartActions.js`, `cartSync.js` | Carrinho atual do shell | `eco.cart-load`, `checkout.*` |
-| `history.pushState` + pedido de render | `navigate.js` do ecommerce / admin | Navegação dentro do shell | `*-open`, `*-back`, `*-continue-shopping` |
-| `navigateToUrl` do single-spa | `navigate.js` do social | Navegação dentro do shell | `posts.open`, `social.*-open`, `social.account-back` |
-| `location.assign` para o ecommerce | `src/intents/catalogIntentHandlers.js` do social | Redirect entre shells | `product-card.open`, `banner.apply-promotion` (social) |
-| `?productId=` | product-details-page | Qual produto mostrar | `product-card.open` |
-| Caminho `/order-details/:id` | order-details (`useOrderDetails.js`) | Qual pedido mostrar | `eco.account-order-open`, `admin.orders-row-open` |
-| Query do `src` do iframe (`type`, `name`, `email`, `authorId`) | formulary | Tipo de formulário e autopreenchimento | `formulary.*` |
-| `popstate` | ecommerce / admin / social | Voltar/avançar | — |
-
-O token da sessão é enviado pelo transport do host (header `Authorization` na `main`, a conexão mesh nas branches mesh). Remotes como o order-details não leem mais o `{shell}:auth-token` por conta própria.
-
-## 10. Canais por app
-
-| App | Eventos de shell / página | Iframe | Requisições ao servidor | Atualizações ao vivo | Storage / URL |
-| --- | --- | --- | --- | --- | --- |
-| ecommerce-shell | publica e trata todos os contratos de shell, carrinho, catálogo, checkout e conta | hospeda os iframes do FAQ e do checkout vazio | catálogo, carrinho, estoque, pedidos, conta, faq, exports, inbox | estoque, carrinho, pedidos, sessão, inbox | auth, filtros, redirect, `__APP_SHELL_CART__`, `pushState` |
-| social-media-shell | contratos de shell + catalog/community | hospeda o iframe de novo post | catálogo, posts, curtidas, conta, exports, inbox | posts, curtidas, sessão, inbox | auth, redirect, single-spa, `location.assign` |
-| admin-shell | contratos de shell | — | listas do admin, pedidos, conta, inbox | admin-live, pedidos, sessão, inbox | auth, redirect, `pushState` |
-| global-layout (header) | `host:*` na main; 🟧 na mesh publica direto | — | — | — | — |
-| product-list-page | `catalog:filters-apply-requested` | — | `catalog:products-list`, `categories-list` | — | — |
-| product-card | `catalog:product-open-requested`, `cart:item-add-requested` | — | `stock:watching` | `stock:changed` | — |
-| product-details-page | `cart:item-add-requested` | — | `catalog:product-get`, `stock:watching` | `stock:changed` | `?productId=` |
-| product-showcase | — | — | `catalog:showcase-get` | — | — |
-| banners | `catalog:promotion-applied` | — | `catalog:banner-get` | — | — |
-| checkout | `cart:item-*`, `checkout:*` | iframe de carrinho vazio | `stock:watching` | `stock:changed` | — |
-| order-details | — | — | `orders:get`, `orders:status-change` | `orders:status-changed` | caminho `:id` |
-| login | `auth:session-changed` (mesh), callbacks (main) | — | `auth:login` | — | chaves de auth (mesh) |
-| account | `account:*-save-requested` | — | — | — | — |
-| formulary | — | envia resize, faq, post | — | — | query do `src` do iframe |
-| notifications | — | — | `notification-inbox:*` | `notification-inbox:changed` | — |
-| social-media-posts | `community:post-liked`, `community:author-selected` | — | `community-likes:watching` | `community-likes:changed` | — |
-| single-post | — | — | `community-posts:get`, `community-likes:toggle` | `community-likes:changed` | — |
-| mock-data-service | — | o gateway roteia os frames na mesh | serve as rotas HTTP (main) e os comandos do gateway (mesh) | serve SSE (main) e pushes (mesh) | — |
+| Canal | main | v01 | v02 | v03 | raw/main | raw/minimal/main | Ações |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [Eventos do shell](./DETALHES_DA_COMUNICAÇÃO.md#1-eventos-do-shell) (render, auth, carrinho, notificações) | `CustomEvent` na window | 🟥 → Event Mesh, escopo `local` | 🟥 → Event Mesh, `local` | 🟥 → Event Mesh, `local` | 🟦 `CustomEvent` na window | 🟦 `CustomEvent` na window | `*.render-requested`, `header.logout`, `login.submit`, `product-card.add-to-cart`, `pdp.add-to-cart`, `*.notification-toast` |
+| [Contratos de página](./DETALHES_DA_COMUNICAÇÃO.md#2-contratos-de-página) (intenções remote → shell) | `CustomEvent` na window (`topic:event`) | 🟥 → Event Mesh, `local` | 🟥 → Event Mesh, `local` | 🟥 → Event Mesh, `local` | 🟧 sem contratos; callbacks de mount | 🟧 sem contratos; callbacks de mount | `plp.filters-*`, `plp.tag-remove`, `product-card.open`, `banner.apply-promotion`, `checkout.*`, `account.*-save`, `posts.*` |
+| [Eventos do elemento header](./DETALHES_DA_COMUNICAÇÃO.md#3-eventos-do-elemento-header) | `host:navigate` / `host:logout` no elemento | 🟥 → publica `navigation:path-requested` / `auth:logout-requested` | 🟥 igual à v01 | 🟥 igual à v01 | 🟦 `host:navigate` / `host:logout` no elemento | 🟥 → callbacks do `mountHeader` | `header.*` |
+| [Fronteira do iframe](./DETALHES_DA_COMUNICAÇÃO.md#4-fronteira-do-iframe) | `window.postMessage` | 🟥 → `createIframeBridge` sobre Event Mesh (`distributed`) | 🟥 igual à v01 | 🟥 igual à v01 | 🟦 `window.postMessage` | 🟧 `window.postMessage`, só entre a página do iframe e o remote dono dela; os shells nunca escutam | `formulary.*`, `checkout.empty-*` |
+| [Requisições ao servidor](./DETALHES_DA_COMUNICAÇÃO.md#5-requisições-ao-servidor) | HTTP (`fetch`) | 🟧 comandos do gateway para escritas e estado ao vivo; HTTP mantido para leituras | 🟧 igual à v01 | 🟥 → tudo por comandos do gateway, sem HTTP | 🟦 HTTP (`fetch`), chamado direto em cada app | 🟦 igual à raw/main | todo `*.load`, `login.submit`, `checkout.place-order`, `order-details.*`, `notifications.mark-*`, `*-export-csv` |
+| [Atualizações ao vivo](./DETALHES_DA_COMUNICAÇÃO.md#6-atualizações-ao-vivo) | `EventSource` (SSE), com troca de ticket | 🟥 → pushes do gateway na conexão mesh | 🟥 igual à v01 | 🟥 igual à v01 (tickets também pelo gateway) | 🟧 `EventSource` num único endpoint `GET /events?channels=…`; canais privados levam o token na query, sem ticket | 🟧 igual à raw/main | `*.stock-watch`, `*.status-live`, `posts.likes-watch`, `notifications.inbox-live`, `*.session-revoked`, `admin.tables-live`, `social.posts-live`, `eco.cart-live` |
+| [Carrinho entre abas](./DETALHES_DA_COMUNICAÇÃO.md#7-carrinho-entre-abas) | push do servidor + `BroadcastChannel` + evento `storage` | 🟦 push + `BroadcastChannel` + `storage` | 🟥 só push + `storage` | 🟥 só push + `storage` | 🟦 SSE `cart.changed` + `BroadcastChannel` + `storage` | 🟥 só SSE `cart.changed` + `storage` | `eco.cart-live` |
+| [Web storage](./DETALHES_DA_COMUNICAÇÃO.md#8-web-storage-estado-global-url-iguais-na-main-e-em-todas-as-mesh) | `localStorage` / `sessionStorage` | 🟦 | 🟦 | 🟦 | 🟦 | 🟥 só `localStorage` | `login.submit`, `header.cart`, `plp.filters-*`, `social.posts-go-to-login` |
+| [Estado global](./DETALHES_DA_COMUNICAÇÃO.md#8-web-storage-estado-global-url-iguais-na-main-e-em-todas-as-mesh) | `window.__APP_SHELL_CART__` | 🟦 | 🟦 | 🟦 | 🟦 | 🟥 → o checkout recebe o carrinho pela prop `cartItems` | `eco.cart-load`, `checkout.*` |
+| [URL, histórico, query params](./DETALHES_DA_COMUNICAÇÃO.md#8-web-storage-estado-global-url-iguais-na-main-e-em-todas-as-mesh) | `pushState`, single-spa, `location.assign` | 🟦 | 🟦 | 🟦 | 🟦 | 🟦 | `*-open`, `*-back`, `*-continue-shopping`, `*.not-found-home`, `product-card.open` (social) |
