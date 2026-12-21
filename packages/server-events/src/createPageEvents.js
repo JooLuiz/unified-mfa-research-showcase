@@ -1,19 +1,13 @@
 /**
  * Carries in-page messages between a shell and the remotes it mounts.
- * Role: The transport remotes hand to the @shared catalog, community, checkout, and account event
- *   packages. On this
- *   branch each message is a window CustomEvent. The mesh branch replaces this body with the
- *   shared Event Mesh client at the same path.
+ * Role: The local half of the shell transport. On minimal/main each call returns an in-memory bus;
+ *   remotes reach the shell's bus through the `transport` mount prop, so no window event is used.
+ *   The mesh branch replaces this body with the shared Event Mesh client at the same path.
  * Not in this file: Server requests (src/createServerEvents.js) or iframe messages
  *   (src/createFrameMessageEvents.js).
- * Key dependencies: Browser window CustomEvent.
+ * Key dependencies: None.
  * See also: src/composeShellEvents.js; apps/ecommerce-shell/src/events/eventBus.js.
  */
-
-const LEGACY_PAGE_EVENT_NAMES = {
-  "cart.item-add-requested": "cart:add-item",
-  "cart.changed": "cart:updateGlobalCart",
-};
 
 const PAGE_TOPICS = new Set(["catalog", "community", "checkout"]);
 const PAGE_CART_EVENTS = new Set([
@@ -23,17 +17,6 @@ const PAGE_CART_EVENTS = new Set([
 ]);
 // Only the account save intents travel in the page. account.update is a server request.
 const PAGE_ACCOUNT_EVENTS = new Set(["profile-save-requested", "address-save-requested"]);
-
-/**
- * Names the window event that carries one contract inside the page.
- *
- * @param {string} topic - Contract topic.
- * @param {string} event - Contract event.
- * @returns {string} Window event name. Older cart contracts keep their original names.
- */
-function pageEventName(topic, event) {
-  return LEGACY_PAGE_EVENT_NAMES[`${topic}.${event}`] || `${topic}:${event}`;
-}
 
 /**
  * Tells whether a contract is a remote-to-shell intent carried inside the page.
@@ -52,31 +35,45 @@ function isPageContract(topic, event) {
 }
 
 /**
- * Creates the in-page transport for one shell or remote.
+ * Creates one in-memory page bus.
  *
  * @returns {{
  *   publish: (message: { topic: string, event: string, payload?: object, scope?: string }) => void,
  *   subscribe: (topic: string, event: string, callback: (message: { payload?: unknown }) => void) => () => void,
  *   whenConnected: () => Promise<void>,
  * }} Page transport. A distributed-scope message has no page listener here and is dropped.
- * @sideEffects Dispatches and listens for window CustomEvents.
+ * @sideEffects Calls subscribers synchronously. A subscriber that throws is logged and does not stop the others.
  */
 function createPageEvents() {
+  const subscribersByKey = new Map();
+
   return {
     publish({ topic, event, payload, scope }) {
       if (scope === "distributed") {
         return;
       }
-      window.dispatchEvent(new CustomEvent(pageEventName(topic, event), { detail: payload }));
+      const subscribers = subscribersByKey.get(`${topic}.${event}`);
+      if (!subscribers) {
+        return;
+      }
+      for (const callback of [...subscribers]) {
+        try {
+          callback({ payload });
+        } catch (error) {
+          console.warn(`[page-events] ${topic}.${event} subscriber failed`, error);
+        }
+      }
     },
     subscribe(topic, event, callback) {
-      const eventName = pageEventName(topic, event);
-      function handlePageEvent(domEvent) {
-        callback({ payload: domEvent.detail });
+      const key = `${topic}.${event}`;
+      let subscribers = subscribersByKey.get(key);
+      if (!subscribers) {
+        subscribers = new Set();
+        subscribersByKey.set(key, subscribers);
       }
-      window.addEventListener(eventName, handlePageEvent);
+      subscribers.add(callback);
       return function unsubscribeFromPageEvent() {
-        window.removeEventListener(eventName, handlePageEvent);
+        subscribers.delete(callback);
       };
     },
     whenConnected() {
@@ -85,4 +82,4 @@ function createPageEvents() {
   };
 }
 
-export { createPageEvents, isPageContract, pageEventName };
+export { createPageEvents, isPageContract };

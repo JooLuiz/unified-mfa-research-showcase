@@ -18,6 +18,7 @@ import {
   SimpleChanges,
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
+import type { CatalogMeshClient } from "@shared/catalog-events";
 import "./styles.css";
 import { CheckoutAvailabilityWatcher } from "./checkout-availability-watcher";
 
@@ -44,6 +45,7 @@ export type CheckoutItemsProps = {
   productsById: ProductsById;
   apiBaseUrl?: string | null;
   subscribeToCartChanges: SubscribeToCartChanges;
+  transport?: CatalogMeshClient;
 };
 
 const normalizeQuantity = (nextQuantity: number): number => {

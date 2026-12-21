@@ -1,20 +1,16 @@
 /**
  * Product card Vue component for catalog browsing and explicit action intents.
  * Role: Renders a product card and publishes catalog.product-open-requested or cart.item-add-requested to the host shell.
- * Not in this file: The in-page transport (@shared/server-events) or cart state ownership.
- * Key dependencies: @shared/server-events createPageEvents; @shared/catalog-events; src/useProductRecord.js
- *   (the product read; a host may pass its own transport prop); @shared/stock-events (via useProductAvailability).
+ * Not in this file: The shell transport (@shared/server-events) or cart state ownership.
+ * Key dependencies: @shared/catalog-events, published on the shell transport passed as the `transport` prop;
+ *   src/useProductRecord.js (the product read, through the same transport when given); @shared/stock-events (via useProductAvailability).
  * See also: src/product-card.js; src/useProductAvailability.js; src/useProductRecord.js.
  */
 
 import { computed, h, ref, watch } from "vue";
-import { createPageEvents } from "@shared/server-events";
 import { createCatalogEvents } from "@shared/catalog-events";
 import { useProductAvailability } from "./useProductAvailability";
 import { useProductRecord } from "./useProductRecord";
-
-const { publishProductOpenRequested, publishCartItemAddRequested } =
-  createCatalogEvents(createPageEvents());
 
 const normalizeQuantity = (nextQuantity) => {
   const parsedQuantity = Number(nextQuantity);
@@ -115,6 +111,12 @@ export const ProductCardComponent = {
       }
     };
 
+    const publishCatalogIntent = (publishIntent) => {
+      if (props.transport) {
+        publishIntent(createCatalogEvents(props.transport));
+      }
+    };
+
     const handleProductClick = () => {
       const currentProduct = productData.value;
       if (!currentProduct) {
@@ -124,7 +126,7 @@ export const ProductCardComponent = {
         props.onProductClick(currentProduct.id);
         return;
       }
-      publishProductOpenRequested(currentProduct.id);
+      publishCatalogIntent((events) => events.publishProductOpenRequested(currentProduct.id));
     };
 
     const handleActionClick = () => {
@@ -137,7 +139,7 @@ export const ProductCardComponent = {
           props.onProductClick(currentProduct.id);
           return;
         }
-        publishProductOpenRequested(currentProduct.id);
+        publishCatalogIntent((events) => events.publishProductOpenRequested(currentProduct.id));
         return;
       }
       const cartItem = {
@@ -148,7 +150,7 @@ export const ProductCardComponent = {
         props.onAddToCart(cartItem);
         return;
       }
-      publishCartItemAddRequested(cartItem);
+      publishCatalogIntent((events) => events.publishCartItemAddRequested(cartItem));
     };
 
     const renderAvailability = () => {

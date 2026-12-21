@@ -1,11 +1,12 @@
 /**
  * Renders the social feed route.
- * Role: Composes the trending posts feed with the featured-products showcase web component,
+ * Role: Composes the trending posts feed with the featured-products showcase remote,
  *   kept live by patching likes/likedByCurrentUser and recomputing the trending list whenever
  *   a like is toggled anywhere, or whenever anyone publishes a new post.
  * Not in this file: Post creation (src/pages/postsPage.js), or the like and product-open outcomes,
  *   which arrive as community and catalog intents (src/intents/*.js, registered by src/main.js).
- * Key dependencies: angular-product-showcase custom element; @shared/post-like-events.
+ * Key dependencies: product-showcase remote (mountProductShowcase, given the shell transport as a mount prop);
+ *   @shared/post-like-events.
  * See also: src/utils/renderActions.js (public barrel).
  */
 
@@ -46,6 +47,7 @@ async function renderFeedPage(appState, pageMount, modules, activeCleanupFunctio
   };
 
   const trendingPostFeedHandle = modules.mountPostFeed(trendingPostsMount, {
+    transport: shellTransport,
     title: "Trending Posts",
     layoutMode: "grid",
     posts: getTrendingPosts(appState.posts),
@@ -93,8 +95,11 @@ async function renderFeedPage(appState, pageMount, modules, activeCleanupFunctio
     .filter(Boolean);
 
   if (showcaseProducts.length > 0) {
-    const showcaseElement = document.createElement("angular-product-showcase");
-    showcaseElement.config = {
+    const showcaseMount = document.createElement("div");
+    showcaseMount.className = "feed-showcase-mount";
+    pageMount.appendChild(showcaseMount);
+    const unmountShowcase = modules.mountProductShowcase(showcaseMount, {
+      transport: shellTransport,
       title: firstShowcase?.showcaseTitle || "Featured Products",
       products: showcaseProducts,
       actionLabel: "See More",
@@ -103,12 +108,14 @@ async function renderFeedPage(appState, pageMount, modules, activeCleanupFunctio
       defaultCollapsed: false,
       // Cards publish catalog intents; the shell's catalog handlers open the product in the store.
       actionIntent: "open-product",
-    };
-    pageMount.appendChild(showcaseElement);
+    });
 
     activeCleanupFunctions.push(() => {
-      if (showcaseElement.parentNode) {
-        showcaseElement.parentNode.removeChild(showcaseElement);
+      if (typeof unmountShowcase === "function") {
+        unmountShowcase();
+      }
+      if (showcaseMount.parentNode) {
+        showcaseMount.parentNode.removeChild(showcaseMount);
       }
     });
   }

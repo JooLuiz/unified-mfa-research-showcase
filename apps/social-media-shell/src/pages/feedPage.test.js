@@ -76,12 +76,12 @@ queueTest("shows only posts that have reached the trending count", async () => {
   assert.equal(window.location.pathname, "/posts/loud");
   await invokeHandler(feedProps, "onLike", "loud");
 
-  const showcase = pageRoot.querySelector("angular-product-showcase");
-  assert.equal(showcase.config.title, "Summer picks");
-  assert.equal(showcase.config.products.length, 1);
+  const showcase = latestRemoteCall(remotes, "showcase");
+  assert.equal(showcase.props.title, "Summer picks");
+  assert.equal(showcase.props.products.length, 1);
 
   cleanups.forEach((cleanup) => cleanup());
-  assert.equal(pageRoot.querySelector("angular-product-showcase"), null);
+  assert.equal(pageRoot.querySelector(".feed-showcase-mount"), null);
 });
 
 queueTest("uses the featured title when a showcase has no title of its own", async () => {
@@ -99,29 +99,31 @@ queueTest("uses the featured title when a showcase has no title of its own", asy
     [],
   );
   assert.deepEqual(latestRemoteCall(remotes, "postFeed").props.posts, []);
-  assert.equal(pageRoot.querySelector("angular-product-showcase").config.title, "Featured Products");
+  assert.equal(latestRemoteCall(remotes, "showcase").props.title, "Featured Products");
 });
 
 queueTest("skips the showcase when it has no products", async () => {
   const pageRoot = createPageRoot();
+  const remotes = createRemoteRecorder();
   await renderFeedPage(
     { posts: [], currentUser: null, showcases: [{ productIds: [] }], productsById: {} },
     pageRoot,
-    createRemoteRecorder(),
+    remotes,
     [],
   );
-  assert.equal(pageRoot.querySelector("angular-product-showcase"), null);
+  assert.equal(latestRemoteCall(remotes, "showcase"), undefined);
 });
 
 queueTest("skips the showcase when there is no showcase and tolerates a showcase already removed", async () => {
   const pageRoot = createPageRoot();
+  const remotes = createRemoteRecorder();
   await renderFeedPage(
     { posts: [], currentUser: null, showcases: [], productsById: {} },
     pageRoot,
-    createRemoteRecorder(),
+    remotes,
     [],
   );
-  assert.equal(pageRoot.querySelector("angular-product-showcase"), null);
+  assert.equal(latestRemoteCall(remotes, "showcase"), undefined);
 
   const showcaseRoot = createPageRoot();
   const cleanups = [];
@@ -131,8 +133,8 @@ queueTest("skips the showcase when there is no showcase and tolerates a showcase
     createRemoteRecorder(),
     cleanups,
   );
-  const showcase = showcaseRoot.querySelector("angular-product-showcase");
-  showcase.parentNode.removeChild(showcase);
+  const showcaseMount = showcaseRoot.querySelector(".feed-showcase-mount");
+  showcaseMount.parentNode.removeChild(showcaseMount);
   assert.doesNotThrow(() => cleanups.forEach((cleanup) => cleanup()));
-  assert.equal(showcaseRoot.querySelector("angular-product-showcase"), null);
+  assert.equal(showcaseRoot.querySelector(".feed-showcase-mount"), null);
 });

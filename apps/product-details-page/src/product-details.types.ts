@@ -2,9 +2,11 @@
  * Shared types for the product details MFE.
  * Role: Single source for the product, cart payload, similar-products mount, and host-facing props contracts.
  * Not in this file: Runtime logic.
- * Key dependencies: None.
+ * Key dependencies: @shared/catalog-events (transport type only).
  * See also: src/product-details.component.ts, src/product-details-adapter.ts.
  */
+
+import type { CatalogMeshClient } from "@shared/catalog-events";
 
 export type Product = {
   id: string;
@@ -34,4 +36,5 @@ export type MountSimilarProducts = (
 export type ProductDetailsProps = {
   apiBaseUrl?: string;
   mountSimilarProducts: MountSimilarProducts;
+  transport?: CatalogMeshClient;
 };

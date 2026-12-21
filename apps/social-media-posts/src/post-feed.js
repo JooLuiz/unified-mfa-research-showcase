@@ -18,9 +18,9 @@ const DEFAULT_EMPTY_STATE_MESSAGE = "No posts available right now.";
 /**
  * Renders the feed list, or an empty-state message when there are no posts.
  *
- * @param {{ posts: object[], title?: string, layoutMode?: string, onPostClick?: (post: object) => void, currentUserId?: string, emptyStateMessage?: string }} feedProps - Feed data, an optional card click handler, and the viewer's id.
+ * @param {{ posts: object[], title?: string, layoutMode?: string, onPostClick?: (post: object) => void, currentUserId?: string, emptyStateMessage?: string, transport?: object }} feedProps - Feed data, an optional card click handler, the viewer's id, and the shell transport cards publish on.
  */
-function PostFeedView({ posts, title, layoutMode, onPostClick, currentUserId, emptyStateMessage }) {
+function PostFeedView({ posts, title, layoutMode, onPostClick, currentUserId, emptyStateMessage, transport }) {
   if (!Array.isArray(posts) || posts.length === 0) {
     return (
       <section className="post-feed-shell">
@@ -45,6 +45,7 @@ function PostFeedView({ posts, title, layoutMode, onPostClick, currentUserId, em
             layoutMode={layoutMode}
             onPostClick={onPostClick}
             currentUserId={currentUserId}
+            transport={transport}
           />
         ))}
       </div>
@@ -56,13 +57,14 @@ function PostFeedView({ posts, title, layoutMode, onPostClick, currentUserId, em
  * Mounts the post feed into a container element.
  *
  * @param {HTMLElement} containerElement - Element to render into.
- * @param {object} props - See PostFeedView's props.
+ * @param {object} props - See PostFeedView's props. `transport` is read once at mount; `update()` keeps it.
  * @returns {(() => void) & { update: (nextProps: object) => void }} Unmount function. It also
  *   carries an `update(nextProps)` method so a host can live-patch the feed (for example after
  *   a like changes elsewhere) without unmounting and remounting the React root.
  */
 export function mountPostFeed(containerElement, props) {
   const root = createRoot(containerElement);
+  const transport = props.transport;
 
   function renderWithProps(nextProps) {
     root.render(
@@ -73,6 +75,7 @@ export function mountPostFeed(containerElement, props) {
         onPostClick={nextProps.onPostClick}
         currentUserId={nextProps.currentUserId}
         emptyStateMessage={nextProps.emptyStateMessage}
+        transport={transport}
       />,
     );
   }

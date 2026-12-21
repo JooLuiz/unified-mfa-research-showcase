@@ -14,6 +14,7 @@ declare module "product_card/ProductCard" {
     actionLabel?: string;
     actionIntent?: "add-to-cart" | "open-product";
     hideQuantity?: boolean;
+    transport?: { publish: (message: object) => void };
   };
 
   export function mountProductCard(

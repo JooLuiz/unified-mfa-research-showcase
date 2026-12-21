@@ -10,6 +10,7 @@ import type {
   MountProductCard,
   MountProductCardProps,
   Product,
+  ShellTransport,
 } from "./showcase-types";
 
 /**
@@ -24,6 +25,7 @@ export type CardSlotMountOptions = {
   hideQuantity?: boolean;
   variant?: "default" | "compact";
   mountProductCard?: MountProductCard;
+  transport?: ShellTransport;
 };
 
 async function resolveMountProductCard(
@@ -78,6 +80,7 @@ export class ProductCardSlotMounter {
         actionIntent: options.actionIntent,
         hideQuantity: options.hideQuantity,
         variant: options.variant,
+        transport: options.transport,
       };
 
       if (hasFullProducts) {

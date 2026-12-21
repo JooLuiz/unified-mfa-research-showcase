@@ -116,6 +116,7 @@ async function renderPostsPage(appState, pageMount, modules, activeCleanupFuncti
     postsListMount.appendChild(groupContainer);
 
     const groupFeedHandle = modules.mountPostFeed(groupContainer, {
+      transport: shellTransport,
       title: groupTitle,
       posts: allPosts.slice(groupStartIndex, groupEndIndex),
       currentUserId: appState.currentUser?.id,
@@ -141,6 +142,7 @@ async function renderPostsPage(appState, pageMount, modules, activeCleanupFuncti
     postsListMount.appendChild(bannerContainer);
     activeCleanupFunctions.push(
       modules.mountPromotionalBanner(bannerContainer, {
+        transport: shellTransport,
         banner,
       }),
     );

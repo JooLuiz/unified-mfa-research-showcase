@@ -83,12 +83,14 @@ async function renderAccountPage(appState, pageMount, activeCleanupFunctions) {
 
   activeCleanupFunctions.push(
     accountProfileModule.mountAccountProfile(accountProfileMount, {
+      transport: shellTransport,
       user: appState.currentUser,
     }),
   );
 
   activeCleanupFunctions.push(
     accountAddressModule.mountAccountAddress(accountAddressMount, {
+      transport: shellTransport,
       address: appState.currentUser?.address,
     }),
   );

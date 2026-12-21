@@ -2,16 +2,13 @@
  * Account address remote for address-save intents.
  * Role: Renders the shipping address form and publishes account.address-save-requested for the host shell.
  * Not in this file: How the intent reaches the shell, or HTTP account persistence (the shell owns it).
- * Key dependencies: @shared/server-events createPageEvents; @shared/account-events.
+ * Key dependencies: @shared/account-events; the shell transport passed as the `transport` mount prop.
  * See also: apps/ecommerce-shell/src/intents/accountIntentHandlers.js.
  */
 
 import { createApp, h, reactive } from "vue";
-import { createPageEvents } from "@shared/server-events";
 import { createAccountEvents } from "@shared/account-events";
 import "./styles.css";
-
-const { publishAddressSaveRequested } = createAccountEvents(createPageEvents());
 
 const AccountAddressComponent = {
   props: {
@@ -19,8 +16,13 @@ const AccountAddressComponent = {
       type: Object,
       default: () => null,
     },
+    transport: {
+      type: Object,
+      default: () => null,
+    },
   },
   setup(props) {
+    const { publishAddressSaveRequested } = createAccountEvents(props.transport);
     const formState = reactive({
       street: props.address?.street || "",
       city: props.address?.city || "",
@@ -82,6 +84,7 @@ const AccountAddressComponent = {
 export function mountAccountAddress(containerElement, props) {
   const accountAddressApp = createApp(AccountAddressComponent, {
     address: props.address,
+    transport: props.transport,
   });
   accountAddressApp.mount(containerElement);
 

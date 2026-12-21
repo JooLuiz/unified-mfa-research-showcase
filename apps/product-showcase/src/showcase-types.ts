@@ -5,6 +5,12 @@ export type Product = {
   image: string;
 };
 
+/** Shell transport handed down from the host; each card publishes its catalog intents on it. */
+export type ShellTransport = {
+  publish: (message: object) => void;
+  request?: (message: object) => Promise<unknown>;
+};
+
 export type Showcase = {
   id: string;
   showcaseTitle: string;
@@ -19,6 +25,7 @@ export type MountProductCardProps = {
   actionIntent?: "add-to-cart" | "open-product";
   hideQuantity?: boolean;
   variant?: "default" | "compact";
+  transport?: ShellTransport;
 };
 
 export type MountProductCard = (
@@ -42,6 +49,7 @@ export type ProductShowcaseConfiguration = {
   displayMode?: ProductShowcaseDisplayMode;
   defaultCollapsed?: boolean;
   mountProductCard?: MountProductCard;
+  transport?: ShellTransport;
 };
 
 export type ProductShowcaseElementInstance = HTMLElement & {

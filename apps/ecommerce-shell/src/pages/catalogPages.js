@@ -7,6 +7,7 @@
  * See also: src/utils/renderActions.js (public barrel).
  */
 
+import { shellTransport } from "../events/eventBus";
 import { MOCK_API_BASE_URL } from "../utils/constants";
 
 /**
@@ -24,6 +25,7 @@ async function renderProductListPage(appState, pageMount, modules, activeCleanup
 
   activeCleanupFunctions.push(
     modules.mountProductList(plpMount, {
+      transport: shellTransport,
       apiBaseUrl: MOCK_API_BASE_URL,
       initialFilters: appState.plpFilters,
       initialSort: appState.plpSortBy,
@@ -46,9 +48,11 @@ async function renderProductDetailsPage(appState, pageMount, modules, activeClea
 
   activeCleanupFunctions.push(
     modules.mountProductDetails(pdpMount, {
+      transport: shellTransport,
       apiBaseUrl: MOCK_API_BASE_URL,
       mountSimilarProducts: (containerElement, similarProductsProps) =>
         modules.mountProductShowcase(containerElement, {
+          transport: shellTransport,
           title: similarProductsProps.title,
           productIds: similarProductsProps.productIds,
           apiBaseUrl: similarProductsProps.apiBaseUrl,

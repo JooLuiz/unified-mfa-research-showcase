@@ -47,12 +47,14 @@ async function renderHomePage(appState, pageMount, modules, activeCleanupFunctio
 
   activeCleanupFunctions.push(
     modules.mountPromotionalBanner(bannerMount, {
+      transport: shellTransport,
       bannerId: firstBannerId,
       apiBaseUrl: MOCK_API_BASE_URL,
     }),
   );
   activeCleanupFunctions.push(
     modules.mountProductShowcase(showcaseMount, {
+      transport: shellTransport,
       showcaseId: firstShowcaseId,
       apiBaseUrl: MOCK_API_BASE_URL,
       fallbackTitle: "New Products Showcase",

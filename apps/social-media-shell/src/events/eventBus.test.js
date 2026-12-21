@@ -11,7 +11,6 @@ import test from "node:test";
 import "../../../../test/support/installBrowserGlobals.js";
 import { installDomDocument } from "../../../../test/support/installDomDocument.js";
 import { createAccountEvents } from "@shared/account-events";
-import { createPageEvents } from "@shared/server-events";
 import { loadAppModule } from "../../../../test/support/loadAppModule.js";
 
 const {
@@ -19,6 +18,7 @@ const {
   publishAuthSessionChanged,
   publishLogoutRequested,
   publishRenderRequested,
+  shellTransport,
   subscribeToAuthSessionChanges,
   subscribeToHeaderEvents,
   subscribeToLogoutRequests,
@@ -89,7 +89,7 @@ test("a profile or address save from the account remote reaches the shell's acco
     onProfileSaveRequested: (profile) => saves.push({ profile }),
     onAddressSaveRequested: (address) => saves.push({ address }),
   });
-  const remoteAccountEvents = createAccountEvents(createPageEvents());
+  const remoteAccountEvents = createAccountEvents(shellTransport);
   const address = { street: "1 Main St", city: "Lisbon", state: "LX", postalCode: "1000", country: "PT" };
 
   remoteAccountEvents.publishProfileSaveRequested({ fullName: "Ada", gender: "female" });

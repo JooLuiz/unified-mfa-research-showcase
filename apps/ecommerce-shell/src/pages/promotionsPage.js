@@ -8,6 +8,7 @@
 
 import { navigate } from "../utils/navigate";
 import { storePLPFilters, normalizePlpFilters } from "../utils/PLPFilterActions";
+import { shellTransport } from "../events/eventBus";
 import { MOCK_API_BASE_URL } from "../utils/constants";
 
 /**
@@ -42,6 +43,7 @@ async function renderPromotionsPage(appState, pageMount, modules, activeCleanupF
     promotionsMount.appendChild(bannerContainer);
     activeCleanupFunctions.push(
       modules.mountPromotionalBanner(bannerContainer, {
+        transport: shellTransport,
         bannerId: banner.id,
         apiBaseUrl: MOCK_API_BASE_URL,
       }),

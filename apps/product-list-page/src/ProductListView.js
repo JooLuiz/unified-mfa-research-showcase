@@ -8,7 +8,6 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { createPageEvents } from "@shared/server-events";
 import { createCatalogEvents } from "@shared/catalog-events";
 import { useResponsiveGrid } from "./hooks/useResponsiveGrid";
 import { useProductListFilters } from "./hooks/useProductListFilters";
@@ -19,7 +18,6 @@ import { ProductListToolbar } from "./components/ProductListToolbar";
 import { ActiveFilterTags } from "./components/ActiveFilterTags";
 import { ProductGrid } from "./components/ProductGrid";
 
-const { publishFiltersApplyRequested } = createCatalogEvents(createPageEvents());
 
 /**
  * Renders the product list page.
@@ -28,7 +26,8 @@ const { publishFiltersApplyRequested } = createCatalogEvents(createPageEvents())
  * @param {Array} [props.products] - Host-provided products; disables fetching when set.
  * @param {Array} [props.categories] - Host-provided categories; disables fetching when set.
  * @param {string} [props.apiBaseUrl] - Mock API base URL.
- * @param {{ request: Function }} [props.transport] - Host transport for catalog reads.
+ * @param {{ request: Function, publish: Function }} [props.transport] - Shell transport for catalog reads and
+ *   filter intents; also handed to each product card.
  * @param {object} [props.initialFilters] - Initial filter values from the host.
  * @param {string} [props.initialSort] - Initial sort key from the host.
  * @returns {JSX.Element} Product list page.
@@ -42,6 +41,7 @@ function ProductListView({
   initialSort,
 }) {
   const cardSlotsRef = useRef([]);
+  const catalogEvents = useMemo(() => (transport ? createCatalogEvents(transport) : null), [transport]);
   const [isCardElementReady, setIsCardElementReady] = useState(false);
 
   const { visibleCount, resetVisibleCount, loadMore } = useResponsiveGrid();
@@ -63,7 +63,7 @@ function ProductListView({
   } = useProductListFilters({
     initialFilters,
     initialSort,
-    publishFiltersApply: publishFiltersApplyRequested,
+    publishFiltersApply: (nextFilters) => catalogEvents?.publishFiltersApplyRequested(nextFilters),
     onFiltersApplied: resetVisibleCount,
   });
 
@@ -122,14 +122,15 @@ function ProductListView({
       }
 
       cardElement.props = hasProvidedProducts
-        ? { product }
-        : { productId: product.id, apiBaseUrl };
+        ? { product, transport }
+        : { productId: product.id, apiBaseUrl, transport };
     });
   }, [
     isCardElementReady,
     visibleProducts,
     hasProvidedProducts,
     apiBaseUrl,
+    transport,
   ]);
 
   return (

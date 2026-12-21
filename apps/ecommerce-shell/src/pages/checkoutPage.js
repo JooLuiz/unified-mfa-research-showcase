@@ -8,7 +8,7 @@
  * See also: src/utils/renderActions.js (public barrel).
  */
 
-import { publishRenderRequested, subscribeToCartChanges } from "../events/eventBus";
+import { publishRenderRequested, shellTransport, subscribeToCartChanges } from "../events/eventBus";
 import { navigate } from "../utils/navigate";
 import { MOCK_API_BASE_URL } from "../utils/constants";
 import {
@@ -83,6 +83,7 @@ async function renderCheckoutPage(appState, pageMount, modules, activeCleanupFun
   // check and the toasts, and this page's cart subscription refreshes the summary.
   activeCleanupFunctions.push(
     modules.mountCheckoutItems(checkoutItemsMount, {
+      transport: shellTransport,
       cartItems: appState.cartItems,
       productsById: appState.productsById,
       apiBaseUrl: MOCK_API_BASE_URL,
@@ -95,12 +96,13 @@ async function renderCheckoutPage(appState, pageMount, modules, activeCleanupFun
 
   const initialTotals = calculateCheckoutTotals(appState);
   checkoutSummaryHandle = modules.mountCheckoutSummary(checkoutSummaryMount, {
+    transport: shellTransport,
     subtotal: initialTotals.subtotal,
     discountAmount: initialTotals.discountAmount,
   });
   activeCleanupFunctions.push(() => checkoutSummaryHandle.unmount());
 
-  activeCleanupFunctions.push(modules.mountApplyCoupon(applyCouponMount));
+  activeCleanupFunctions.push(modules.mountApplyCoupon(applyCouponMount, { transport: shellTransport }));
 }
 
 /**

@@ -1,19 +1,18 @@
 /**
  * Promotional banner remote for catalog promotion intents.
  * Role: Renders a banner and publishes catalog.promotion-applied to the host shell when applied.
- * Not in this file: The in-page transport (@shared/server-events) or PLP filter ownership.
- * Key dependencies: @shared/server-events createPageEvents and createServerEvents; @shared/catalog-events
- *   (promotion intent and the banner read). A host may pass its own transport prop for the read.
+ * Not in this file: The shell transport (@shared/server-events) or PLP filter ownership.
+ * Key dependencies: @shared/server-events createServerEvents; @shared/catalog-events (promotion intent
+ *   and the banner read). The host passes its shell transport as the `transport` prop; the promotion
+ *   intent is published on it, and the read uses it too.
  * See also: @shared/catalog-events createCatalogEvents.
  */
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { createPageEvents, createServerEvents } from "@shared/server-events";
+import { createServerEvents } from "@shared/server-events";
 import { createCatalogEvents, requestBanner } from "@shared/catalog-events";
 import "./styles.css";
-
-const { publishPromotionApplied } = createCatalogEvents(createPageEvents());
 
 /**
  * @param {{ request: Function } | undefined} transport - Host transport, if the host passed one.
@@ -28,6 +27,7 @@ function PromotionalBannerView({ banner, bannerId, apiBaseUrl, transport }) {
   const [bannerData, setBannerData] = useState(banner || null);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(null);
+  const catalogEvents = useMemo(() => (transport ? createCatalogEvents(transport) : null), [transport]);
 
   useEffect(() => {
     if (banner) {
@@ -75,7 +75,7 @@ function PromotionalBannerView({ banner, bannerId, apiBaseUrl, transport }) {
   }
 
   const handleApplyPromotion = () => {
-    publishPromotionApplied({ filters: bannerData.filters || {} });
+    catalogEvents?.publishPromotionApplied({ filters: bannerData.filters || {} });
   };
 
   return (

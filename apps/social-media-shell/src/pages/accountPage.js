@@ -82,12 +82,14 @@ async function renderAccountPage(appState, pageMount, modules, activeCleanupFunc
 
   activeCleanupFunctions.push(
     accountProfileModule.mountAccountProfile(accountProfileMount, {
+      transport: shellTransport,
       user: appState.currentUser,
     }),
   );
 
   activeCleanupFunctions.push(
     accountAddressModule.mountAccountAddress(accountAddressMount, {
+      transport: shellTransport,
       address: appState.currentUser?.address,
     }),
   );
@@ -159,6 +161,7 @@ async function renderAccountPage(appState, pageMount, modules, activeCleanupFunc
   };
 
   const accountPostFeedHandle = modules.mountPostFeed(accountPostsFeedMount, {
+    transport: shellTransport,
     title: "",
     layoutMode: "grid",
     posts: currentUserPosts,

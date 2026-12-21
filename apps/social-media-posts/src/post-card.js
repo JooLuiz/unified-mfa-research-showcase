@@ -9,17 +9,14 @@
  *   like toggle write and the "Post Liked" toast
  *   (apps/social-media-shell/src/commands/postLikeCommands.js), reached indirectly: a click
  *   here only publishes the local community/post-liked intent, never calls the gateway itself.
- * Key dependencies: react; @shared/server-events createPageEvents; @shared/community-events.
+ * Key dependencies: react; @shared/community-events, published on the shell transport passed down from
+ *   mountPostFeed's `transport` prop.
  * See also: apps/social-media-shell/src/commands/postLikeCommands.js;
  *   packages/post-like-events/src/postLikeEventsClient.js.
  */
 
-import React, { useEffect } from "react";
-import { createPageEvents } from "@shared/server-events";
+import React, { useEffect, useMemo } from "react";
 import { createCommunityEvents } from "@shared/community-events";
-
-const { publishPostLiked, publishPostLikesWatching, publishAuthorSelected } =
-  createCommunityEvents(createPageEvents());
 
 function formatPostDate(isoDateString) {
   if (!isoDateString) {
@@ -37,9 +34,10 @@ function formatPostDate(isoDateString) {
  *
  * The author control shows the full name and exposes the username as its accessible name.
  *
- * @param {{ post: object, layoutMode?: string, onPostClick?: (post: object) => void, currentUserId?: string }} cardProps - Post data, an optional card click handler, and the viewer's id (absent for a guest).
+ * @param {{ post: object, layoutMode?: string, onPostClick?: (post: object) => void, currentUserId?: string, transport?: object }} cardProps - Post data, an optional card click handler, the viewer's id (absent for a guest), and the shell transport intents publish on.
  */
-function PostCardView({ post, layoutMode, onPostClick, currentUserId }) {
+function PostCardView({ post, layoutMode, onPostClick, currentUserId, transport }) {
+  const communityEvents = useMemo(() => (transport ? createCommunityEvents(transport) : null), [transport]);
   const author = post.author || {};
   const authorDisplayName = author.fullName || author.username || "Unknown user";
   const cardClassName = [
@@ -53,8 +51,8 @@ function PostCardView({ post, layoutMode, onPostClick, currentUserId }) {
   // the post id a card renders never changes while it stays mounted, so there is nothing new
   // to tell the gateway.
   useEffect(() => {
-    publishPostLikesWatching(post.id);
-  }, [post.id]);
+    communityEvents?.publishPostLikesWatching(post.id);
+  }, [post.id, communityEvents]);
 
   const isOwnPost = Boolean(currentUserId) && currentUserId === author.id;
   const isLikeDisabled = !currentUserId || isOwnPost;
@@ -72,7 +70,7 @@ function PostCardView({ post, layoutMode, onPostClick, currentUserId }) {
 
   const handleAuthorClick = (clickEvent) => {
     clickEvent.stopPropagation();
-    publishAuthorSelected(author);
+    communityEvents?.publishAuthorSelected(author);
   };
 
   const handleLikeClick = (clickEvent) => {
@@ -80,7 +78,7 @@ function PostCardView({ post, layoutMode, onPostClick, currentUserId }) {
     if (isLikeDisabled) {
       return;
     }
-    publishPostLiked(post.id);
+    communityEvents?.publishPostLiked(post.id);
   };
 
   return (

@@ -2,16 +2,13 @@
  * Account profile remote for profile-save intents.
  * Role: Renders the profile form and publishes account.profile-save-requested for the host shell.
  * Not in this file: How the intent reaches the shell, or HTTP account persistence (the shell owns it).
- * Key dependencies: @shared/server-events createPageEvents; @shared/account-events.
+ * Key dependencies: @shared/account-events; the shell transport passed as the `transport` mount prop.
  * See also: apps/ecommerce-shell/src/intents/accountIntentHandlers.js.
  */
 
 import { createApp, h, reactive } from "vue";
-import { createPageEvents } from "@shared/server-events";
 import { createAccountEvents } from "@shared/account-events";
 import "./styles.css";
-
-const { publishProfileSaveRequested } = createAccountEvents(createPageEvents());
 
 const AccountProfileComponent = {
   props: {
@@ -19,8 +16,13 @@ const AccountProfileComponent = {
       type: Object,
       default: () => null,
     },
+    transport: {
+      type: Object,
+      default: () => null,
+    },
   },
   setup(props) {
+    const { publishProfileSaveRequested } = createAccountEvents(props.transport);
     const formState = reactive({
       fullName: props.user?.fullName || "",
       gender: props.user?.gender || "",
@@ -108,6 +110,7 @@ const AccountProfileComponent = {
 export function mountAccountProfile(containerElement, props) {
   const accountProfileApp = createApp(AccountProfileComponent, {
     user: props.user,
+    transport: props.transport,
   });
   accountProfileApp.mount(containerElement);
 

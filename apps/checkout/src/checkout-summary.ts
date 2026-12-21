@@ -2,7 +2,7 @@
  * Checkout order summary remote.
  * Role: Displays totals and publishes checkout.place-order-requested for the host shell.
  * Not in this file: Order persistence, cart ownership, or how the intent reaches the shell.
- * Key dependencies: @shared/server-events createPageEvents; @shared/checkout-events.
+ * Key dependencies: @shared/checkout-events; the shell transport passed as the `transport` mount prop.
  * See also: apps/ecommerce-shell/src/intents/checkoutIntentHandlers.js.
  */
 
@@ -15,15 +15,13 @@ import {
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { createApplication } from "@angular/platform-browser";
-import { createPageEvents } from "@shared/server-events";
-import { createCheckoutEvents } from "@shared/checkout-events";
+import { createCheckoutEvents, type CheckoutTransport } from "@shared/checkout-events";
 import "./styles.css";
-
-const { publishPlaceOrderRequested } = createCheckoutEvents(createPageEvents());
 
 type CheckoutSummaryProps = {
   subtotal: number;
   discountAmount: number;
+  transport?: CheckoutTransport;
 };
 
 type CheckoutSummaryHandle = {
@@ -65,6 +63,8 @@ class CheckoutSummaryComponent {
 
   @Input() discountAmount = 0;
 
+  @Input() transport: CheckoutTransport | null = null;
+
   get hasDiscount(): boolean {
     return this.discountAmount > 0;
   }
@@ -74,7 +74,9 @@ class CheckoutSummaryComponent {
   }
 
   handlePlaceOrder(): void {
-    publishPlaceOrderRequested();
+    if (this.transport) {
+      createCheckoutEvents(this.transport).publishPlaceOrderRequested();
+    }
   }
 }
 
@@ -96,6 +98,7 @@ export function mountCheckoutSummary(
     componentRef = applicationRef.bootstrap(CheckoutSummaryComponent, containerElement);
     componentRef.setInput("subtotal", props.subtotal ?? 0);
     componentRef.setInput("discountAmount", props.discountAmount ?? 0);
+    componentRef.setInput("transport", props.transport ?? null);
   });
 
   return {

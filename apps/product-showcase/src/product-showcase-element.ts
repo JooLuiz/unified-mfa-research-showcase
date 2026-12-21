@@ -257,6 +257,7 @@ export class ProductShowcaseElementComponent
         hideQuantity: this.config.hideQuantity,
         variant: this.isModal ? "compact" : "default",
         mountProductCard: this.config.mountProductCard,
+        transport: this.config.transport,
       },
     );
   }

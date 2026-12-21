@@ -60,4 +60,3 @@ export type PageEvents = {
 
 export declare function createPageEvents(): PageEvents;
 export declare function isPageContract(topic: string, event: string): boolean;
-export declare function pageEventName(topic: string, event: string): string;

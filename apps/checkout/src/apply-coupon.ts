@@ -2,7 +2,7 @@
  * Apply-coupon checkout remote.
  * Role: Validates coupon codes locally and publishes checkout.coupon-applied for the host shell.
  * Not in this file: Cart totals ownership or how the intent reaches the shell.
- * Key dependencies: @shared/server-events createPageEvents; @shared/checkout-events.
+ * Key dependencies: @shared/checkout-events; the shell transport passed as the `transport` mount prop.
  * See also: apps/ecommerce-shell/src/intents/checkoutIntentHandlers.js.
  */
 
@@ -11,15 +11,15 @@ import {
   ApplicationRef,
   Component,
   ComponentRef,
+  Input,
 } from "@angular/core";
 import { createApplication } from "@angular/platform-browser";
-import { createPageEvents } from "@shared/server-events";
-import { createCheckoutEvents } from "@shared/checkout-events";
+import { createCheckoutEvents, type CheckoutTransport } from "@shared/checkout-events";
 import "./styles.css";
 
-const { publishCouponApplied } = createCheckoutEvents(createPageEvents());
-
-type ApplyCouponProps = Record<string, never>;
+type ApplyCouponProps = {
+  transport?: CheckoutTransport;
+};
 
 const couponDiscountMap: Record<string, number> = {
   ten: 10,
@@ -47,6 +47,8 @@ const couponDiscountMap: Record<string, number> = {
   `,
 })
 class ApplyCouponComponent {
+  @Input() transport: CheckoutTransport | null = null;
+
   couponValue = "";
 
   couponMessage = "";
@@ -69,7 +71,10 @@ class ApplyCouponComponent {
     }
 
     this.couponMessage = `Coupon applied: ${discountPercentage}% discount.`;
-    publishCouponApplied({
+    if (!this.transport) {
+      return;
+    }
+    createCheckoutEvents(this.transport).publishCouponApplied({
       code: this.couponValue,
       discountPercentage,
     });
@@ -78,7 +83,7 @@ class ApplyCouponComponent {
 
 export function mountApplyCoupon(
   containerElement: HTMLElement,
-  _props: ApplyCouponProps = {},
+  props: ApplyCouponProps = {},
 ): () => void {
   let applicationRef: ApplicationRef | null = null;
   let componentRef: ComponentRef<ApplyCouponComponent> | null = null;
@@ -92,6 +97,7 @@ export function mountApplyCoupon(
 
     applicationRef = nextApplicationRef;
     componentRef = applicationRef.bootstrap(ApplyCouponComponent, containerElement);
+    componentRef.setInput("transport", props.transport ?? null);
   });
 
   return () => {

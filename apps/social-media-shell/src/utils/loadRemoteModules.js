@@ -25,6 +25,7 @@ const loadRemoteModules = Promise.all([
     productShowcaseModule.registerProductShowcaseElement();
 
     return {
+      mountProductShowcase: productShowcaseModule.mountProductShowcase,
       mountPromotionalBanner: bannersModule.mountPromotionalBanner,
       mountNewPostFormulary: newPostFormularyModule.mountNewPostFormulary,
       mountPostFeed: postFeedModule.mountPostFeed,
