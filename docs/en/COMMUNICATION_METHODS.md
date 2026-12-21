@@ -26,7 +26,7 @@ This document summarizes every channel the apps use to talk to each other and to
 ## Restrictions per branch
 
 - `main`: none. Window events, `postMessage`, `EventSource`, and HTTP are used by design.
-- From `.claude/rules/communication-methods-restrictions-on-mesh-branches.md`:
+- From `.claude/rules/communication-methods-restrictions.md`:
   - v01: no CustomEvent relays, no `postMessage`, no `EventSource`.
   - v02: v01 plus no `BroadcastChannel`.
   - v03: v02 plus no HTTP from client code to mock-data-service.

@@ -6,7 +6,7 @@ alwaysApply: true
 # Docs sync
 
 `docs/` describes how the system behaves on each documented branch: `main`, every `mesh/*` branch,
-`raw/main`, and `raw/minimal/main`. A code change that makes a doc wrong is not done.
+`minimal/main`, `raw/main`, and `raw/minimal/main`. A code change that makes a doc wrong is not done.
 
 ## What each doc covers
 
@@ -23,8 +23,8 @@ Per-branch doc: the same path on every branch, with different content on each.
 
 - `COMMUNICATION_DETAILS.md` / `DETALHES_DA_COMUNICAÇÃO.md`: the details of each channel: contracts,
   endpoints, live-update frames, storage keys, URLs, and the channels each app uses. On `main` and `mesh/*` it covers `main` and the
-  mesh versions, with one column per branch. On `raw/main` and `raw/minimal/main` it covers only that
-  branch.
+  mesh versions, with one column per branch. On `minimal/main`, `raw/main`, and `raw/minimal/main` it covers
+  only that branch.
 
 Add any new doc to one of these lists in the same change that creates it.
 
@@ -41,7 +41,7 @@ Add any new doc to one of these lists in the same change that creates it.
 
 - Edit cross-branch docs only on `main`, including the columns of the other branches. When a change on
   another branch makes its column wrong, fix that column on `main`.
-- `mesh/*` branches receive the cross-branch docs only by merging `main` (see [mesh-tracks-main.md](./mesh-tracks-main.md)).
+- `mesh/*` branches and `minimal/main` receive the cross-branch docs only by merging `main` (see [mesh-tracks-main.md](./mesh-tracks-main.md)).
 - `raw/main` and `raw/minimal/main` are never merged with `main`. They take the cross-branch docs by
   copying the files unchanged from `main`. This copy is the only exception to their no-copy rule.
 - Never edit a cross-branch doc on a branch other than `main`.
@@ -51,4 +51,6 @@ Add any new doc to one of these lists in the same change that creates it.
 - Each branch edits its own `COMMUNICATION_DETAILS.md`.
 - `mesh/*` branches receive `main`'s version by merge and then edit only the cells and notes that
   describe that branch.
+- `minimal/main` owns its whole file and describes only `minimal/main`. When a merge from `main` conflicts in
+  it, keep `minimal/main`'s version and carry over what `main`'s change made wrong for `minimal/main`.
 - `raw/main` and `raw/minimal/main` own their whole file. Nothing is copied between branches.
