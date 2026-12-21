@@ -1,8 +1,13 @@
-import {
-  publishLogoutRequested,
-  subscribeToAuthSessionChanges,
-  subscribeToHeaderEvents,
-} from "../events/eventBus";
+/**
+ * Single-spa header and footer applications for the social shell.
+ * Role: Passes the header its state and the host callbacks (navigate, logout, notification bell slot)
+ *   as mount props, and refreshes the header after each auth session change.
+ * Not in this file: Route registration (src/main.js) or the header view (global_layout_header remote).
+ * Key dependencies: src/events/eventBus.js; ./authActions; ./navigate.
+ * See also: apps/global-layout/header/src/mount-header.js.
+ */
+
+import { publishLogoutRequested, subscribeToAuthSessionChanges } from "../events/eventBus";
 import { isAuthenticated } from "./authActions";
 import { navigate } from "./navigate";
 
@@ -17,82 +22,65 @@ function buildHeaderState(appState) {
   };
 }
 
+/**
+ * Creates the single-spa header application.
+ * The header gets its state and host callbacks as mount props; it reports the notification bell slot
+ * through onNotificationsSlot, so the bell follows sign-in and sign-out without a timer.
+ *
+ * @returns {{ bootstrap: () => Promise<void>, mount: (props: object) => Promise<void>,
+ *   unmount: () => Promise<void> }} single-spa lifecycle.
+ */
 function createHeaderApp() {
-  let headerElement = null;
-  let unsubscribeFromHeaderEvents = null;
+  let headerHandle = null;
   let unsubscribeFromAuthSessionChanges = null;
-  let storedAppState = null;
+  let cleanupBell = null;
 
   function bootstrap() {
     return Promise.resolve();
   }
 
-  let cleanupBell = null;
+  function runBellCleanup() {
+    if (typeof cleanupBell === "function") {
+      cleanupBell();
+    }
+    cleanupBell = null;
+  }
 
   function mount(mountProps) {
     const { appState, domElement, modules } = mountProps;
-    storedAppState = appState;
 
-    headerElement = document.createElement("react-header-mfe");
-    headerElement.state = buildHeaderState(appState);
-
-    unsubscribeFromHeaderEvents = subscribeToHeaderEvents(headerElement, {
-      onNavigate: (event) => {
-        const targetPath = event?.detail?.path;
-        if (typeof targetPath === "string") {
-          navigate(targetPath);
+    headerHandle = modules.mountHeader(domElement, {
+      state: buildHeaderState(appState),
+      onNavigate: (path) => {
+        if (typeof path === "string") {
+          navigate(path);
         }
       },
-      onLogout: () => {
-        publishLogoutRequested();
+      onLogout: () => publishLogoutRequested(),
+      onNotificationsSlot: (slotElement) => {
+        runBellCleanup();
+        if (slotElement && modules.mountNotificationBell) {
+          cleanupBell = modules.mountNotificationBell(slotElement, { navigate });
+        }
       },
     });
-
-    const updateBellMount = () => {
-      if (cleanupBell) {
-        cleanupBell();
-        cleanupBell = null;
-      }
-      if (headerElement && isAuthenticated(storedAppState) && modules?.mountNotificationBell) {
-        const bellSlot = headerElement.querySelector("#notificationBellMount");
-        if (bellSlot) {
-          cleanupBell = modules.mountNotificationBell(bellSlot, {
-            navigate,
-          });
-        }
-      }
-    };
 
     unsubscribeFromAuthSessionChanges = subscribeToAuthSessionChanges(() => {
-      if (headerElement && storedAppState) {
-        headerElement.state = buildHeaderState(storedAppState);
-        setTimeout(updateBellMount, 0);
-      }
+      headerHandle?.update(buildHeaderState(appState));
     });
-
-    domElement.appendChild(headerElement);
-    setTimeout(updateBellMount, 0);
     return Promise.resolve();
   }
 
   function unmount() {
-    if (cleanupBell) {
-      cleanupBell();
-      cleanupBell = null;
-    }
-    if (unsubscribeFromHeaderEvents) {
-      unsubscribeFromHeaderEvents();
-    }
+    runBellCleanup();
     if (unsubscribeFromAuthSessionChanges) {
       unsubscribeFromAuthSessionChanges();
     }
-    if (headerElement && headerElement.parentNode) {
-      headerElement.parentNode.removeChild(headerElement);
+    if (headerHandle) {
+      headerHandle.unmount();
     }
-    headerElement = null;
-    unsubscribeFromHeaderEvents = null;
+    headerHandle = null;
     unsubscribeFromAuthSessionChanges = null;
-    storedAppState = null;
     return Promise.resolve();
   }
 

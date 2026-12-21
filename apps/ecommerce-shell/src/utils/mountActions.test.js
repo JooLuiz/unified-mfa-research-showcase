@@ -1,8 +1,9 @@
 /**
- * Verifies the ecommerce header reflects the cart and session, and mounts the bell when signed in.
- * Role: Locks the header and footer state mountHeaderAndFooter leaves in the page.
- * Not in this file: Header navigation inside the custom element.
- * Key dependencies: node:test; src/utils/mountActions.js; test/support/loadAppModule.js.
+ * Verifies the ecommerce header reflects the cart and session, and mounts the bell in the slot it offers.
+ * Role: Locks the header state, the host callbacks, the bell lifecycle, and the footer mountHeaderAndFooter
+ *   leaves in the page.
+ * Not in this file: The header element's own rendering (apps/global-layout/header).
+ * Key dependencies: node:test; src/utils/mountActions.js; src/events/eventBus.js; test/support/loadAppModule.js.
  * See also: src/utils/mountActions.js.
  */
 
@@ -11,55 +12,22 @@ import test from "node:test";
 import "../../../../test/support/installBrowserGlobals.js";
 import { loadAppModule } from "../../../../test/support/loadAppModule.js";
 
-let nextHeaderHasBellSlot = true;
-
 /**
- * Installs the small document the header and footer mounts need.
+ * Installs the small document the footer mount needs.
  *
  * @returns {void}
  */
 function installDocument() {
-  class ShellElement extends EventTarget {
-    constructor(tagName) {
-      super();
-      this.tagName = tagName;
-      this.attributes = {};
-      this.children = [];
-      this.parentNode = null;
-      this.style = {};
-      this.bellSlot = tagName === "react-header-mfe" && nextHeaderHasBellSlot ? {} : null;
-    }
-
-    setAttribute(name, value) {
-      this.attributes[name] = value;
-    }
-
-    appendChild(child) {
-      child.parentNode = this;
-      this.children.push(child);
-      return child;
-    }
-
-    removeChild(child) {
-      this.children = this.children.filter((entry) => entry !== child);
-      child.parentNode = null;
-    }
-
-    querySelector(selector) {
-      if (selector === "#notificationBellMount") {
-        return this.bellSlot;
-      }
-      return null;
-    }
-  }
-
-  function createNode(tagName) {
-    return new ShellElement(tagName);
-  }
-
   globalThis.document = {
-    body: createNode("body"),
-    createElement: createNode,
+    createElement(tagName) {
+      return {
+        tagName,
+        attributes: {},
+        setAttribute(name, value) {
+          this.attributes[name] = value;
+        },
+      };
+    },
   };
 }
 
@@ -68,16 +36,56 @@ installDocument();
 const { mountHeaderAndFooter, updateHeaderState } = await loadAppModule(
   new URL("./mountActions.js", import.meta.url).href,
 );
+const { subscribeToLogoutRequests } = await loadAppModule(
+  new URL("../events/eventBus.js", import.meta.url).href,
+);
 
 /**
- * Waits until a zero-delay timer queued by the mount has run.
+ * Builds layout containers that record what is appended.
  *
- * @returns {Promise<void>}
+ * @returns {{ headerMount: object, footerMount: object }} Layout mounts.
  */
-function waitForMountTimer() {
-  return new Promise((resolve) => {
-    setTimeout(resolve, 0);
+function createLayoutMounts() {
+  const createContainer = () => ({
+    children: [],
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
   });
+  return { headerMount: createContainer(), footerMount: createContainer() };
+}
+
+/**
+ * Builds remote modules whose header records its props and updates, and whose bell counts mounts.
+ *
+ * @returns {{ modules: object, header: object, bell: { mounted: number, slots: object[] } }} Fakes.
+ */
+function createModules() {
+  const header = { props: null, container: null, updates: [], unmounted: 0 };
+  const bell = { mounted: 0, slots: [] };
+  const modules = {
+    mountHeader(container, props) {
+      header.container = container;
+      header.props = props;
+      return {
+        update(nextState) {
+          header.updates.push(nextState);
+        },
+        unmount() {
+          header.unmounted += 1;
+        },
+      };
+    },
+    mountNotificationBell(slotElement) {
+      bell.mounted += 1;
+      bell.slots.push(slotElement);
+      return function cleanupBell() {
+        bell.mounted -= 1;
+      };
+    },
+  };
+  return { modules, header, bell };
 }
 
 /**
@@ -99,70 +107,82 @@ function createShopper(authToken) {
   };
 }
 
-test("a missing header is ignored, and a mounted header shows the cart and the signed-in name", async () => {
+test("a missing header is ignored, and a mounted header gets the cart, the session, and later updates", () => {
   const appState = createShopper("");
   assert.equal(updateHeaderState(appState, null), undefined);
 
-  const layoutMounts = {
-    headerMount: { children: [], appendChild(child) { this.children.push(child); child.parentNode = this; } },
-    footerMount: { children: [], appendChild(child) { this.children.push(child); child.parentNode = this; } },
-  };
-  const guestHeader = mountHeaderAndFooter(appState, layoutMounts, {}, []);
-  assert.equal(guestHeader.state.isAuthenticated, false);
-  assert.equal(guestHeader.state.currentUserName, "");
-  assert.equal(guestHeader.state.totalPrice, 10);
-  assert.equal(guestHeader.state.itemCount, 3);
+  const layoutMounts = createLayoutMounts();
+  const { modules, header } = createModules();
+  const headerHandle = mountHeaderAndFooter(appState, layoutMounts, modules, []);
+  assert.equal(header.container, layoutMounts.headerMount);
+  assert.deepEqual(header.props.state, {
+    appType: "ecommerce",
+    totalPrice: 10,
+    itemCount: 3,
+    isAuthenticated: false,
+    currentUserName: "",
+  });
   assert.equal(layoutMounts.footerMount.children.length, 1);
+  assert.equal(
+    layoutMounts.footerMount.children[0].attributes.message,
+    "© 2026 Benchmark Micro Frontend Environment. All rights reserved.",
+  );
 
   appState.authToken = "token-01";
   appState.currentUser = { username: "ada", fullName: "Ada Lovelace" };
-  updateHeaderState(appState, guestHeader);
-  assert.equal(guestHeader.state.currentUserName, "Ada Lovelace");
-  assert.equal(guestHeader.state.isAuthenticated, true);
+  updateHeaderState(appState, headerHandle);
+  assert.equal(header.updates.at(-1).currentUserName, "Ada Lovelace");
+  assert.equal(header.updates.at(-1).isAuthenticated, true);
+});
 
+test("header navigation changes the page, and header logout reaches the logout subscribers", () => {
+  const { modules, header } = createModules();
+  mountHeaderAndFooter(createShopper(""), createLayoutMounts(), modules, []);
+
+  header.props.onNavigate("/products");
+  assert.equal(window.location.pathname, "/products");
+
+  const logoutRequests = [];
+  const unsubscribe = subscribeToLogoutRequests(() => logoutRequests.push("logout"));
+  header.props.onLogout();
+  unsubscribe();
+  assert.deepEqual(logoutRequests, ["logout"]);
+});
+
+test("the bell mounts in the slot the header offers, moves with it, and goes away with it", () => {
+  const { modules, header, bell } = createModules();
   const cleanups = [];
-  let bellMounts = 0;
-  nextHeaderHasBellSlot = true;
-  const signedInHeader = mountHeaderAndFooter(appState, layoutMounts, {
-    mountNotificationBell() {
-      bellMounts += 1;
-      return function cleanupBell() {
-        bellMounts -= 1;
-      };
-    },
-  }, cleanups);
-  await waitForMountTimer();
-  assert.equal(bellMounts, 1);
+  mountHeaderAndFooter(createShopper("token-01"), createLayoutMounts(), modules, cleanups);
+
+  const firstSlot = { id: "notificationBellMount" };
+  header.props.onNotificationsSlot(firstSlot);
+  assert.equal(bell.mounted, 1);
+  assert.equal(bell.slots[0], firstSlot);
+
+  const secondSlot = { id: "notificationBellMount" };
+  header.props.onNotificationsSlot(secondSlot);
+  assert.equal(bell.mounted, 1);
+  assert.equal(bell.slots[1], secondSlot);
+
+  header.props.onNotificationsSlot(null);
+  assert.equal(bell.mounted, 0);
+  header.props.onNotificationsSlot(null);
+  assert.equal(bell.mounted, 0);
+});
+
+test("the page cleanup removes the bell and unmounts the header, and no cleanup list is tolerated", () => {
+  const { modules, header, bell } = createModules();
+  const cleanups = [];
+  mountHeaderAndFooter(createShopper("token-01"), createLayoutMounts(), modules, cleanups);
+  header.props.onNotificationsSlot({ id: "notificationBellMount" });
+
   assert.equal(cleanups.length, 1);
-  assert.equal(signedInHeader.state.currentUserName, "Ada Lovelace");
+  cleanups.forEach((cleanup) => cleanup());
+  assert.equal(bell.mounted, 0);
+  assert.equal(header.unmounted, 1);
 
-  nextHeaderHasBellSlot = false;
-  const withoutSlot = [];
-  mountHeaderAndFooter(appState, layoutMounts, {
-    mountNotificationBell() {
-      return function cleanupBell() {};
-    },
-  }, withoutSlot);
-  await waitForMountTimer();
-  assert.equal(withoutSlot.length, 0);
-
-  const notAFunction = [];
-  nextHeaderHasBellSlot = true;
-  mountHeaderAndFooter(appState, layoutMounts, {
-    mountNotificationBell() {
-      return "not-a-function";
-    },
-  }, notAFunction);
-  await waitForMountTimer();
-  assert.equal(notAFunction.length, 0);
-
-  mountHeaderAndFooter(appState, layoutMounts, {
-    mountNotificationBell() {
-      return function cleanupBell() {};
-    },
-  }, null);
-  await waitForMountTimer();
-  assert.equal(layoutMounts.headerMount.children.length > 0, true);
-
-  assert.equal(signedInHeader.state.appType, "ecommerce");
+  const withoutBell = createModules();
+  delete withoutBell.modules.mountNotificationBell;
+  mountHeaderAndFooter(createShopper("token-01"), createLayoutMounts(), withoutBell.modules, null);
+  assert.doesNotThrow(() => withoutBell.header.props.onNotificationsSlot({ id: "notificationBellMount" }));
 });

@@ -49,6 +49,7 @@ module.exports = applyE2eCoverage({
       filename: "remoteEntry.js",
       exposes: {
         "./HeaderElement": "./src/header-element.js",
+        "./MountHeader": "./src/mount-header.js",
       },
       shared: {
         react: {

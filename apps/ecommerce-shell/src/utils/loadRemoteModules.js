@@ -1,5 +1,5 @@
 const loadRemoteModules = Promise.all([
-  import("global_layout_header/HeaderElement"),
+  import("global_layout_header/MountHeader"),
   import("global_layout_footer/FooterElement"),
   import("product_card/ProductCard"),
   import("product_showcase/ProductShowcaseElement"),
@@ -32,12 +32,12 @@ const loadRemoteModules = Promise.all([
     orderDetailsModule,
     notificationsModule,
   ]) => {
-    headerModule.registerHeaderElement();
     footerModule.registerFooterElement();
     productShowcaseModule.registerProductShowcaseElement();
     formularySentModule.registerFormularySentElement();
 
     return {
+      mountHeader: headerModule.mountHeader,
       mountProductCard: productCardModule.mountProductCard,
       mountProductShowcase: productShowcaseModule.mountProductShowcase,
       mountProductList: productListModule.mountProductList,

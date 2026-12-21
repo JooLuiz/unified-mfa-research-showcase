@@ -23,6 +23,10 @@ function cleanupFromTest() {
 
 function registerHeaderElement() {}
 
+function mountHeader() {
+  return { update() {}, unmount() {} };
+}
+
 function registerFooterElement() {}
 
 function registerProductShowcaseElement() {}
@@ -68,6 +72,7 @@ function mountAccountAddress(_element, props) {
 export {
   mountAccountAddress,
   mountAccountProfile,
+  mountHeader,
   mountLoginForm,
   mountNewPostFormulary,
   mountNotificationBell,

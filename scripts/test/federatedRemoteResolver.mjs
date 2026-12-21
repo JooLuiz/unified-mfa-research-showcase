@@ -10,6 +10,7 @@ const STUB_URL = new URL("./federatedRemoteStub.mjs", import.meta.url).href;
 
 const FEDERATED_SPECIFIERS = new Set([
   "global_layout_header/HeaderElement",
+  "global_layout_header/MountHeader",
   "global_layout_footer/FooterElement",
   "product_showcase/ProductShowcaseElement",
   "banners/PromotionalBanner",

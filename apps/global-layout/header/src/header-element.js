@@ -43,6 +43,7 @@ function HeaderView({
   currentUserName,
   onNavigate,
   onLogout,
+  notificationSlotRef,
 }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const navigationLinks = getNavigationLinks(appType);
@@ -147,6 +148,7 @@ function HeaderView({
           <div
             className="header-notification-slot"
             id="notificationBellMount"
+            ref={notificationSlotRef}
           ></div>
         )}
         {isAuthenticated ? (
@@ -197,6 +199,8 @@ function HeaderView({
 class HeaderElement extends HTMLElement {
   constructor() {
     super();
+    this.notificationSlotRef = { current: null };
+    this.reportedNotificationSlot = null;
 
     if (Object.prototype.hasOwnProperty.call(this, "state")) {
       const preUpgradeState = this.state;
@@ -208,9 +212,14 @@ class HeaderElement extends HTMLElement {
   connectedCallback() {
     this.root = createRoot(this);
     flushSync(() => this.renderComponent());
+    this.reportNotificationSlot();
   }
 
   disconnectedCallback() {
+    if (this.reportedNotificationSlot) {
+      this.reportedNotificationSlot = null;
+      this.hostCallbacks?.onNotificationsSlot?.(null);
+    }
     if (this.root) {
       this.root.unmount();
     }
@@ -219,6 +228,25 @@ class HeaderElement extends HTMLElement {
   set state(nextState) {
     this.internalState = nextState;
     flushSync(() => this.renderComponent());
+    this.reportNotificationSlot();
+  }
+
+  /**
+   * Tells the host when the notification bell slot appears, changes, or goes away.
+   * Runs after the synchronous render, outside React's commit, so the host can mount into the slot.
+   *
+   * @returns {void}
+   */
+  reportNotificationSlot() {
+    if (!this.root) {
+      return;
+    }
+    const slotElement = this.notificationSlotRef.current || null;
+    if (slotElement === this.reportedNotificationSlot) {
+      return;
+    }
+    this.reportedNotificationSlot = slotElement;
+    this.hostCallbacks?.onNotificationsSlot?.(slotElement);
   }
 
   get state() {
@@ -243,21 +271,9 @@ class HeaderElement extends HTMLElement {
         itemCount={itemCount}
         isAuthenticated={isAuthenticated}
         currentUserName={currentUserName}
-        onNavigate={(path) => {
-          this.dispatchEvent(
-            new CustomEvent("host:navigate", {
-              detail: { path },
-              bubbles: true,
-            }),
-          );
-        }}
-        onLogout={() => {
-          this.dispatchEvent(
-            new CustomEvent("host:logout", {
-              bubbles: true,
-            }),
-          );
-        }}
+        onNavigate={(path) => this.hostCallbacks?.onNavigate?.(path)}
+        onLogout={() => this.hostCallbacks?.onLogout?.()}
+        notificationSlotRef={this.notificationSlotRef}
       />,
     );
   }

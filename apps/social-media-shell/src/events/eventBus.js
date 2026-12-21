@@ -1,5 +1,5 @@
 /**
- * Publishes and subscribes to social shell and header events.
+ * Publishes and subscribes to social shell events.
  * Role: Carries shared shell contracts and remote catalog, community, and account intents on the
  *   shell's in-memory page bus (remotes reach it through the `transport` mount prop), and exposes the
  *   shell's publish and subscribe helpers.
@@ -30,9 +30,6 @@ import {
 } from "@shared/shell-events";
 import { MOCK_API_BASE_URL } from "../utils/constants";
 import { createSocialEndpoints } from "./eventEndpoints";
-
-const HOST_NAVIGATE_EVENT = "host:navigate";
-const HOST_LOGOUT_EVENT = "host:logout";
 
 const LOCAL_CONTRACTS = new Set([
   `${AUTH_TOPIC}.${AUTH_SESSION_CHANGED_EVENT}`,
@@ -119,31 +116,6 @@ const { ensureAccountIntentListeners, resetAccountIntentListeners } =
   createAccountEvents(shellTransport);
 
 /**
- * Listens for header navigation and logout events on a mounted header element.
- *
- * @param {EventTarget} headerElement - Header custom element.
- * @param {{ onNavigate: (event: Event) => void, onLogout: () => void }} handlers - Header outcomes.
- * @returns {() => void} Removes both header listeners.
- * @sideEffects Registers element event listeners.
- */
-function subscribeToHeaderEvents(headerElement, handlers) {
-  const handleNavigate = (event) => {
-    handlers.onNavigate(event);
-  };
-  const handleLogout = () => {
-    handlers.onLogout();
-  };
-
-  headerElement.addEventListener(HOST_NAVIGATE_EVENT, handleNavigate);
-  headerElement.addEventListener(HOST_LOGOUT_EVENT, handleLogout);
-
-  return function unsubscribeFromHeaderEvents() {
-    headerElement.removeEventListener(HOST_NAVIGATE_EVENT, handleNavigate);
-    headerElement.removeEventListener(HOST_LOGOUT_EVENT, handleLogout);
-  };
-}
-
-/**
  * Returns the session connection steps used by the shell's auth session lifecycle.
  * The page bus and server requests need no connection, so each step does nothing here.
  *
@@ -175,7 +147,6 @@ export {
   resetCommunityIntentListeners,
   shellTransport,
   subscribeToAuthSessionChanges,
-  subscribeToHeaderEvents,
   subscribeToLogoutRequests,
   subscribeToRenderRequests,
 };

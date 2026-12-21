@@ -1,7 +1,8 @@
 /**
  * Verifies the social header and footer mount, refresh after sign-in, and unmount.
- * Role: Locks the DOM and bell cleanup the social shell lifecycle leaves behind.
- * Not in this file: The header custom element's own navigation.
+ * Role: Locks the header state, the host callbacks, the bell lifecycle, and the cleanup the social
+ *   shell lifecycle leaves behind.
+ * Not in this file: The header element's own rendering (apps/global-layout/header).
  * Key dependencies: node:test; src/utils/mountActions.js; src/events/eventBus.js; test/support/loadAppModule.js.
  * See also: src/utils/mountActions.js.
  */
@@ -12,9 +13,9 @@ import "../../../../test/support/installBrowserGlobals.js";
 import { loadAppModule } from "../../../../test/support/loadAppModule.js";
 
 /**
- * Installs the small document the header and footer mounts need.
+ * Builds the anchor single-spa's navigateToUrl parses the destination with.
  *
- * @returns {void}
+ * @returns {object} Anchor stand-in.
  */
 function createAnchor() {
   const anchor = { tagName: "a" };
@@ -33,51 +34,26 @@ function createAnchor() {
   return anchor;
 }
 
+/**
+ * Installs the small document the footer mount and single-spa navigation need.
+ *
+ * @returns {void}
+ */
 function installDocument() {
-  class ShellElement extends EventTarget {
-    constructor(tagName) {
-      super();
-      this.tagName = tagName;
-      this.attributes = {};
-      this.children = [];
-      this.parentNode = null;
-      this.style = {};
-      this.bellSlot = tagName === "react-header-mfe" ? {} : null;
-    }
-
-    setAttribute(name, value) {
-      this.attributes[name] = value;
-    }
-
-    appendChild(child) {
-      child.parentNode = this;
-      this.children.push(child);
-      return child;
-    }
-
-    removeChild(child) {
-      this.children = this.children.filter((entry) => entry !== child);
-      child.parentNode = null;
-    }
-
-    querySelector(selector) {
-      if (selector === "#notificationBellMount") {
-        return this.bellSlot;
-      }
-      return null;
-    }
-  }
-
-  function createNode(tagName) {
-    if (tagName === "a") {
-      return createAnchor();
-    }
-    return new ShellElement(tagName);
-  }
-
   globalThis.document = {
-    body: createNode("body"),
-    createElement: createNode,
+    createElement(tagName) {
+      if (tagName === "a") {
+        return createAnchor();
+      }
+      return {
+        tagName,
+        attributes: {},
+        parentNode: null,
+        setAttribute(name, value) {
+          this.attributes[name] = value;
+        },
+      };
+    },
   };
 }
 
@@ -86,28 +62,17 @@ installDocument();
 const { createFooterApp, createHeaderApp } = await loadAppModule(
   new URL("./mountActions.js", import.meta.url).href,
 );
-const { publishAuthSessionChanged } = await loadAppModule(
+const { publishAuthSessionChanged, subscribeToLogoutRequests } = await loadAppModule(
   new URL("../events/eventBus.js", import.meta.url).href,
 );
 
 /**
- * Waits until a zero-delay timer queued by the mount has run.
+ * Builds a container that records appended and removed children.
  *
- * @returns {Promise<void>}
+ * @returns {object} Container stand-in.
  */
-function waitForMountTimer() {
-  return new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-}
-
-test("the social header shows the signed-in name, and unmount removes the header and footer", async () => {
-  const headerApp = createHeaderApp();
-  const footerApp = createFooterApp();
-  assert.equal(typeof (await headerApp.bootstrap()), "undefined");
-  assert.equal(typeof (await footerApp.bootstrap()), "undefined");
-
-  const pageRoot = {
+function createContainer() {
+  return {
     children: [],
     appendChild(child) {
       child.parentNode = this;
@@ -119,109 +84,122 @@ test("the social header shows the signed-in name, and unmount removes the header
       child.parentNode = null;
     },
   };
-  const appState = { authToken: "", currentUser: null };
-  let bellMounts = 0;
+}
+
+/**
+ * Builds remote modules whose header records its props and updates, and whose bell counts mounts.
+ *
+ * @returns {{ modules: object, header: object, bell: { mounted: number } }} Fakes.
+ */
+function createModules() {
+  const header = { props: null, container: null, updates: [], unmounted: 0 };
+  const bell = { mounted: 0 };
   const modules = {
+    mountHeader(container, props) {
+      header.container = container;
+      header.props = props;
+      return {
+        update(nextState) {
+          header.updates.push(nextState);
+        },
+        unmount() {
+          header.unmounted += 1;
+        },
+      };
+    },
     mountNotificationBell() {
-      bellMounts += 1;
+      bell.mounted += 1;
       return function cleanupBell() {
-        bellMounts -= 1;
+        bell.mounted -= 1;
       };
     },
   };
+  return { modules, header, bell };
+}
 
-  await headerApp.mount({ appState, domElement: pageRoot, modules });
-  await waitForMountTimer();
-  assert.equal(pageRoot.children.length, 1);
-  assert.equal(pageRoot.children[0].state.isAuthenticated, false);
-  assert.equal(pageRoot.children[0].state.currentUserName, "");
-  assert.equal(bellMounts, 0);
+test("the social header gets the session, refreshes after an auth change, and unmounts once", async () => {
+  const headerApp = createHeaderApp();
+  assert.equal(typeof (await headerApp.bootstrap()), "undefined");
 
-  assert.equal(pageRoot.children[0].state.currentUserName, "");
-
-  await headerApp.unmount();
-  assert.equal(pageRoot.children.length, 0);
-  assert.equal(bellMounts, 0);
-  await headerApp.unmount();
-  assert.equal(pageRoot.children.length, 0);
-
-  const signedInApp = createHeaderApp();
-  const signedInRoot = {
-    children: [],
-    appendChild(child) {
-      child.parentNode = this;
-      this.children.push(child);
-      return child;
-    },
-    removeChild(child) {
-      this.children = this.children.filter((entry) => entry !== child);
-      child.parentNode = null;
-    },
-  };
-  let signedInBells = 0;
-  await signedInApp.mount({
-    appState: { authToken: "token-01", currentUser: { username: "ada" } },
-    domElement: signedInRoot,
-    modules: {
-      mountNotificationBell() {
-        signedInBells += 1;
-        return function cleanupBell() {
-          signedInBells -= 1;
-        };
-      },
-    },
+  const domElement = createContainer();
+  const appState = { authToken: "", currentUser: null };
+  const { modules, header } = createModules();
+  await headerApp.mount({ appState, domElement, modules });
+  assert.equal(header.container, domElement);
+  assert.deepEqual(header.props.state, {
+    appType: "social",
+    totalPrice: 0,
+    itemCount: 0,
+    isAuthenticated: false,
+    currentUserName: "",
   });
-  await waitForMountTimer();
-  assert.equal(signedInRoot.children[0].state.isAuthenticated, true);
-  assert.equal(signedInRoot.children[0].state.currentUserName, "ada");
-  assert.equal(signedInBells, 1);
-  await signedInApp.unmount();
-  assert.equal(signedInBells, 0);
-  assert.equal(signedInRoot.children.length, 0);
 
-  await footerApp.mount({ domElement: pageRoot });
-  assert.equal(pageRoot.children.length, 1);
+  appState.authToken = "token-01";
+  appState.currentUser = { username: "ada" };
+  publishAuthSessionChanged();
+  assert.equal(header.updates.at(-1).isAuthenticated, true);
+  assert.equal(header.updates.at(-1).currentUserName, "ada");
+
+  await headerApp.unmount();
+  assert.equal(header.unmounted, 1);
+  const updatesAfterUnmount = header.updates.length;
+  publishAuthSessionChanged();
+  assert.equal(header.updates.length, updatesAfterUnmount);
+  await headerApp.unmount();
+  assert.equal(header.unmounted, 1);
+});
+
+test("header navigation changes the page, and header logout reaches the logout subscribers", async () => {
+  const headerApp = createHeaderApp();
+  const { modules, header } = createModules();
+  await headerApp.mount({ appState: { authToken: "", currentUser: null }, domElement: createContainer(), modules });
+
+  header.props.onNavigate("/posts");
+  assert.equal(window.location.pathname, "/posts");
+  assert.doesNotThrow(() => header.props.onNavigate(undefined));
+
+  const logoutRequests = [];
+  const unsubscribe = subscribeToLogoutRequests(() => logoutRequests.push("logout"));
+  header.props.onLogout();
+  unsubscribe();
+  assert.deepEqual(logoutRequests, ["logout"]);
+  await headerApp.unmount();
+});
+
+test("the bell follows the slot the header offers, and unmount removes it", async () => {
+  const headerApp = createHeaderApp();
+  const { modules, header, bell } = createModules();
+  await headerApp.mount({
+    appState: { authToken: "token-01", currentUser: { username: "ada" } },
+    domElement: createContainer(),
+    modules,
+  });
+
+  header.props.onNotificationsSlot({ id: "notificationBellMount" });
+  assert.equal(bell.mounted, 1);
+  header.props.onNotificationsSlot({ id: "notificationBellMount" });
+  assert.equal(bell.mounted, 1);
+  header.props.onNotificationsSlot(null);
+  assert.equal(bell.mounted, 0);
+
+  header.props.onNotificationsSlot({ id: "notificationBellMount" });
+  await headerApp.unmount();
+  assert.equal(bell.mounted, 0);
+});
+
+test("the social footer shows its message and unmount removes it", async () => {
+  const footerApp = createFooterApp();
+  assert.equal(typeof (await footerApp.bootstrap()), "undefined");
+  const domElement = createContainer();
+
+  await footerApp.mount({ domElement });
+  assert.equal(domElement.children.length, 1);
   assert.equal(
-    pageRoot.children[0].attributes.message,
+    domElement.children[0].attributes.message,
     "© 2026 Benchmark Micro Frontend Environment - Social Channel.",
   );
   await footerApp.unmount();
-  assert.equal(pageRoot.children.length, 0);
+  assert.equal(domElement.children.length, 0);
   await footerApp.unmount();
-  assert.equal(pageRoot.children.length, 0);
-});
-
-test("a signed-in header without a bell slot mounts no bell", async () => {
-  const headerApp = createHeaderApp();
-  const pageRoot = {
-    children: [],
-    appendChild(child) {
-      child.parentNode = this;
-      this.children.push(child);
-      return child;
-    },
-    removeChild(child) {
-      this.children = this.children.filter((entry) => entry !== child);
-      child.parentNode = null;
-    },
-  };
-  let bellMounts = 0;
-  const mountPromise = headerApp.mount({
-    appState: { authToken: "token-01", currentUser: { username: "ada" } },
-    domElement: pageRoot,
-    modules: {
-      mountNotificationBell() {
-        bellMounts += 1;
-        return function cleanupBell() {};
-      },
-    },
-  });
-  pageRoot.children[0].bellSlot = null;
-  await mountPromise;
-  await waitForMountTimer();
-
-  assert.equal(pageRoot.children[0].state.currentUserName, "ada");
-  assert.equal(bellMounts, 0);
-  await headerApp.unmount();
-  assert.equal(pageRoot.children.length, 0);
+  assert.equal(domElement.children.length, 0);
 });

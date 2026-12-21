@@ -1,5 +1,5 @@
 /**
- * Publishes and subscribes to ecommerce shell, cart, and header events.
+ * Publishes and subscribes to ecommerce shell and cart events.
  * Role: Carries shared shell, catalog, checkout, and account contracts on the shell's in-memory page bus
  *   (remotes reach it through the `transport` mount prop) and exposes the shell's publish and subscribe helpers.
  * Not in this file: Route rendering, cart item mutation, auth storage, or notification toasts.
@@ -34,9 +34,6 @@ import {
 import { getOrCreateGuestStockSessionId } from "@shared/stock-events";
 import { MOCK_API_BASE_URL } from "../utils/constants";
 import { createEcommerceEndpoints } from "./eventEndpoints";
-
-const HOST_NAVIGATE_EVENT = "host:navigate";
-const HOST_LOGOUT_EVENT = "host:logout";
 
 const LOCAL_CONTRACTS = new Set([
   `${AUTH_TOPIC}.${AUTH_SESSION_CHANGED_EVENT}`,
@@ -125,31 +122,6 @@ function subscribeToCartItemAddRequests(listener) {
   });
 }
 
-/**
- * Listens for header navigation and logout events on a mounted header element.
- *
- * @param {EventTarget} headerElement - Header custom element.
- * @param {{ onNavigate: (event: Event) => void, onLogout: () => void }} handlers - Header outcomes.
- * @returns {() => void} Removes both header listeners.
- * @sideEffects Registers element event listeners.
- */
-function subscribeToHeaderEvents(headerElement, handlers) {
-  const handleNavigate = (event) => {
-    handlers.onNavigate(event);
-  };
-  const handleLogout = () => {
-    handlers.onLogout();
-  };
-
-  headerElement.addEventListener(HOST_NAVIGATE_EVENT, handleNavigate);
-  headerElement.addEventListener(HOST_LOGOUT_EVENT, handleLogout);
-
-  return function unsubscribeFromHeaderEvents() {
-    headerElement.removeEventListener(HOST_NAVIGATE_EVENT, handleNavigate);
-    headerElement.removeEventListener(HOST_LOGOUT_EVENT, handleLogout);
-  };
-}
-
 const {
   publishRenderRequested,
   subscribeToRenderRequests,
@@ -208,7 +180,6 @@ export {
   subscribeToAuthSessionChanges,
   subscribeToCartChanges,
   subscribeToCartItemAddRequests,
-  subscribeToHeaderEvents,
   subscribeToLogoutRequests,
   subscribeToRenderRequests,
 };

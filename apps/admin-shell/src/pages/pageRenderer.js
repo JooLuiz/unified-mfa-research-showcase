@@ -136,7 +136,8 @@ function applyRedirect(route, appState) {
  *   requestRender?: () => void,
  *   getAppRoot?: () => HTMLElement,
  * }} options - Shell state, remote loader, render marker, and replaceable collaborators.
- * @returns {{ render: () => Promise<void>, getHeaderElement: () => HTMLElement | null }} Renderer.
+ * @returns {{ render: () => Promise<void>, getHeaderElement: () => ({ update: Function, unmount: Function } | null) }}
+ *   Renderer; getHeaderElement returns the header handle from the last render.
  */
 function createPageRenderer({
   appState,
