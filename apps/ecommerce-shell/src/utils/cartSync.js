@@ -30,13 +30,12 @@ let lastAppliedCartUpdatedAt = null;
  * @param {object} appState - Shell state holding cart items and the applied coupon.
  * @param {{ items: unknown, appliedCoupon: unknown }} cartSnapshot - Next cart contents.
  * @returns {void}
- * @sideEffects Mutates appState, window.__APP_SHELL_CART__, and publishes a cart change.
+ * @sideEffects Mutates appState and publishes a cart change.
  */
 function applyLocalCart(appState, cartSnapshot) {
   runWithoutCartPersist(() => {
     appState.cartItems = cloneCartItems(cartSnapshot.items);
     appState.appliedCoupon = cloneAppliedCoupon(cartSnapshot.appliedCoupon);
-    window.__APP_SHELL_CART__ = appState.cartItems;
     publishCartChanged();
   });
 }

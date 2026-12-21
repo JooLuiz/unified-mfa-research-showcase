@@ -78,12 +78,7 @@ const pageRenderer = createPageRenderer({
 
 startStockGating(appState);
 
-function setGlobalCartVariable() {
-  window.__APP_SHELL_CART__ = appState.cartItems;
-}
-
 subscribeToCartChanges(() => {
-  setGlobalCartVariable();
   updateHeaderState(appState, pageRenderer.getHeaderElement());
 });
 
@@ -175,7 +170,6 @@ async function bootstrap() {
     await hydrateSavedCart(appState);
     void refreshCurrentUserFromApi(appState);
   }
-  setGlobalCartVariable();
   await pageRenderer.render();
 }
 

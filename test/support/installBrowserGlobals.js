@@ -34,7 +34,6 @@ function createMemoryStorage() {
 
 const browserWindow = {
   parent: null,
-  __APP_SHELL_CART__: [],
   postMessage() {},
   addEventListener(type, listener) {
     const group = listenersByType.get(type) || new Set();

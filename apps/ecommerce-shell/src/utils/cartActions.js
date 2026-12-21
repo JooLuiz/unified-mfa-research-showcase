@@ -69,10 +69,9 @@ function dispatchAddToCartEvent(addToCartPayload) {
  *
  * @param {object} appState - Shell state holding cart items.
  * @returns {void}
- * @sideEffects Updates window.__APP_SHELL_CART__ and may PUT /api/cart.
+ * @sideEffects Publishes a cart change and may PUT /api/cart.
  */
 function commitCartState(appState) {
-  window.__APP_SHELL_CART__ = appState.cartItems;
   publishCartChanged();
   scheduleCartPersist(appState);
 }
