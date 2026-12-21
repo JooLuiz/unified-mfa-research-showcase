@@ -1,23 +1,17 @@
 /**
  * Renders the ecommerce home route.
- * Role: Composes banner, showcase, FAQ formulary iframe, and latest-message notice mounts.
- * Not in this file: FAQ persistence (src/commands/faqCommands.js) or promotion and product intents
+ * Role: Composes banner, showcase, FAQ formulary, and latest-message notice mounts.
+ * Not in this file: FAQ persistence (src/commands/faqCommands.js), the FAQ iframe and its messages
+ *   (formulary remote), or promotion and product intents
  *   (src/intents/catalogIntentHandlers.js).
- * Key dependencies: Formulary remote iframe at FORMULARY_REMOTE_BASE_URL; @shared/iframe-bridge.
+ * Key dependencies: formulary remote mountFaqFormulary (it owns the FAQ iframe and its messages and calls
+ *   onFormSubmitted); src/commands/faqCommands.js.
  * See also: src/utils/renderActions.js (public barrel).
  */
 
-import {
-  FAQ_SUBMITTED_EVENT,
-  RESIZED_EVENT,
-  createIframeBridge,
-} from "@shared/iframe-bridge";
-import { createFrameMessageEvents } from "@shared/server-events";
 import { publishRenderRequested, shellTransport } from "../events/eventBus";
-import { MOCK_API_BASE_URL, FORMULARY_REMOTE_BASE_URL } from "../utils/constants";
+import { MOCK_API_BASE_URL } from "../utils/constants";
 import { persistFaqAnswerToApi } from "../commands/faqCommands";
-
-const FAQ_FRAME_ID = "faq-formulary";
 
 /**
  * Renders the home page with banner, showcase, FAQ form, and iframe notice sections.
@@ -27,7 +21,7 @@ const FAQ_FRAME_ID = "faq-formulary";
  * @param {object} modules - Loaded remote module mount functions.
  * @param {Array<() => void>} activeCleanupFunctions - Cleanup registry for the current route.
  * @returns {Promise<void>}
- * @sideEffects Subscribes to iframe bridge messages until the route cleanup runs.
+ * @sideEffects Mounts the FAQ formulary remote until the route cleanup runs.
  */
 async function renderHomePage(appState, pageMount, modules, activeCleanupFunctions) {
   pageMount.innerHTML = `
@@ -65,66 +59,21 @@ async function renderHomePage(appState, pageMount, modules, activeCleanupFunctio
     activeCleanupFunctions.push(modules.mountFormularySent(faqMount));
   } else {
     const currentUser = appState.currentUser;
-    const faqQueryParameters = new URLSearchParams({ type: "faq" });
-    const userName = currentUser?.fullName || currentUser?.username || "";
-    const userEmail = currentUser?.email || "";
-    if (userName) {
-      faqQueryParameters.set("name", userName);
-    }
-    if (userEmail) {
-      faqQueryParameters.set("email", userEmail);
-    }
-    const faqIframeSource = `${FORMULARY_REMOTE_BASE_URL}/faq-formulary.html?${faqQueryParameters.toString()}`;
-
-    faqMount.innerHTML = `
-      <section class="frame-container">
-        <iframe
-          data-frame-id="${FAQ_FRAME_ID}"
-          title="FAQ Formulary"
-          src="${faqIframeSource}"
-          scrolling="no"
-        ></iframe>
-      </section>
-    `;
-
-    const faqIframeElement = faqMount.querySelector("iframe");
-    if (faqIframeElement) {
-      faqIframeElement.style.height = "0px";
-    }
-
-    const iframeBridge = createIframeBridge(createFrameMessageEvents());
-    const unsubscribeFromResize = iframeBridge.subscribeToIframeEvent(RESIZED_EVENT, (payload) => {
-      if (!payload || typeof payload !== "object") {
-        return;
-      }
-      const frameId = payload.frameId;
-      const rawHeight = Number(payload.height);
-      if (frameId !== FAQ_FRAME_ID || !Number.isFinite(rawHeight)) {
-        return;
-      }
-      const frameElement = faqMount.querySelector(`iframe[data-frame-id="${FAQ_FRAME_ID}"]`);
-      if (frameElement) {
-        frameElement.style.height = `${Math.max(rawHeight, 80)}px`;
-      }
-    });
-    const unsubscribeFromSubmit = iframeBridge.subscribeToIframeEvent(
-      FAQ_SUBMITTED_EVENT,
-      (payload) => {
-        if (!payload || typeof payload !== "object") {
-          return;
-        }
-        appState.isFormularySubmitted = true;
-        appState.lastIframeMessage = `FAQ submitted by ${payload.name} (${payload.email})`;
-        void persistFaqAnswerToApi(shellTransport, appState, payload);
-        publishRenderRequested();
-      },
+    activeCleanupFunctions.push(
+      modules.mountFaqFormulary(faqMount, {
+        userName: currentUser?.fullName || currentUser?.username || "",
+        userEmail: currentUser?.email || "",
+        onFormSubmitted: (payload) => {
+          if (!payload || typeof payload !== "object") {
+            return;
+          }
+          appState.isFormularySubmitted = true;
+          appState.lastIframeMessage = `FAQ submitted by ${payload.name} (${payload.email})`;
+          void persistFaqAnswerToApi(shellTransport, appState, payload);
+          publishRenderRequested();
+        },
+      }),
     );
-
-    activeCleanupFunctions.push(() => {
-      unsubscribeFromResize();
-      unsubscribeFromSubmit();
-      faqMount.innerHTML = "";
-    });
   }
 
   if (appState.lastIframeMessage) {

@@ -46,7 +46,10 @@ export declare function composeShellEvents(input: {
   isWindowContract: (topic: string, event: string) => boolean;
 }): ServerEventTransport;
 
-export declare function createFrameMessageEvents(): IframeTransport;
+export declare function createFrameMessageEvents(options?: {
+  frame?: HTMLIFrameElement | null;
+  origin?: string;
+}): IframeTransport;
 
 export type PageEvents = {
   publish(message: ServerEventMessage): void;

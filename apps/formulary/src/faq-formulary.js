@@ -2,7 +2,8 @@
  * Mounts the FAQ formulary iframe and applies host bridge messages.
  * Role: Builds the FAQ iframe URL and resizes it from iframe bridge events.
  * Not in this file: The child form page or FAQ persistence.
- * Key dependencies: @shared/iframe-bridge.
+ * Key dependencies: @shared/iframe-bridge; @shared/server-events createFrameMessageEvents (this mount
+ *   owns the iframe, so it is the only host-side listener for its messages).
  * See also: src/new-post-formulary.js.
  */
 
@@ -11,6 +12,7 @@ import {
   RESIZED_EVENT,
   createIframeBridge,
 } from "@shared/iframe-bridge";
+import { createFrameMessageEvents } from "@shared/server-events";
 
 const FAQ_FORMULARY_HTML_PATH = "faq-formulary.html";
 const FAQ_FRAME_ID = "faq-formulary";
@@ -55,7 +57,8 @@ function applyFaqIframeHeight(payload) {
  *
  * @param {HTMLElement} containerElement - Host element that receives the iframe.
  * @param {{ userName?: string, userEmail?: string, onFormSubmitted?: (payload: object) => void }} props - Prefill values and the submit callback.
- * @param {{ publish: Function, subscribe: Function }} transport - PostMessage adapter created by the host entry.
+ * @param {{ publish: Function, subscribe: Function }} [transport] - Iframe message channel. Defaults to a
+ *   postMessage channel that only accepts messages from this mount's iframe and its origin.
  * @returns {() => void} Removes the listeners and clears the container.
  * @sideEffects Writes iframe markup and subscribes to iframe bridge events.
  */
@@ -78,7 +81,10 @@ export function mountFaqFormulary(containerElement, props = {}, transport) {
     iframeElement.style.height = "0px";
   }
 
-  const iframeBridge = createIframeBridge(transport);
+  const frameEvents =
+    transport ||
+    createFrameMessageEvents({ frame: iframeElement, origin: new URL(iframeSource).origin });
+  const iframeBridge = createIframeBridge(frameEvents);
   const unsubscribeFromResize = iframeBridge.subscribeToIframeEvent(
     RESIZED_EVENT,
     applyFaqIframeHeight,

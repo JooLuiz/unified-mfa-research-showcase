@@ -10,7 +10,6 @@
  * See also: src/utils/renderActions.js (public barrel).
  */
 
-import { createFrameMessageEvents } from "@shared/server-events";
 import { subscribeToPostLikesChanged, subscribeToPostCreated } from "@shared/post-like-events";
 import { shellTransport } from "../events/eventBus";
 import { navigate } from "../utils/navigate";
@@ -24,18 +23,15 @@ const POSTS_PER_BANNER_GROUP = 4;
 
 function mountNewPostFormularyWithProps(containerElement, appState, modules) {
   const currentUser = appState.currentUser;
-  return modules.mountNewPostFormulary(
-    containerElement,
-    {
-      userName: currentUser?.fullName || currentUser?.username || "",
-      userEmail: currentUser?.email || "",
-      authorId: currentUser?.id || "",
-      onFormSubmitted: (payload) => {
-        void createCommunityIntentHandlers(shellTransport, appState).onPostSubmitted(payload);
-      },
+  // The formulary remote owns the iframe and its messages; the shell only gets onFormSubmitted.
+  return modules.mountNewPostFormulary(containerElement, {
+    userName: currentUser?.fullName || currentUser?.username || "",
+    userEmail: currentUser?.email || "",
+    authorId: currentUser?.id || "",
+    onFormSubmitted: (payload) => {
+      void createCommunityIntentHandlers(shellTransport, appState).onPostSubmitted(payload);
     },
-    createFrameMessageEvents(),
-  );
+  });
 }
 
 function mountLoginPromptForNewPost(containerElement) {

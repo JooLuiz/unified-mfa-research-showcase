@@ -149,7 +149,7 @@ function queueTest(name, body) {
 /**
  * Records each remote mount and returns a handle pages can update or call as cleanup.
  *
- * @returns {{ calls: object[], mountLoginForm: Function, mountOrderDetails: Function, mountCheckoutEmpty: Function, mountCheckoutItems: Function, mountCheckoutSummary: Function, mountApplyCoupon: Function, mountPromotionalBanner: Function, mountProductShowcase: Function, mountProductList: Function, mountProductDetails: Function, mountProductCard: Function, mountFormularySent: Function, mountPostFeed: Function, mountNewPostFormulary: Function }} Remote stand-ins.
+ * @returns {{ calls: object[], mountLoginForm: Function, mountOrderDetails: Function, mountCheckoutEmpty: Function, mountCheckoutItems: Function, mountCheckoutSummary: Function, mountApplyCoupon: Function, mountPromotionalBanner: Function, mountProductShowcase: Function, mountProductList: Function, mountProductDetails: Function, mountProductCard: Function, mountFaqFormulary: Function, mountFormularySent: Function, mountPostFeed: Function, mountNewPostFormulary: Function }} Remote stand-ins.
  */
 function createRemoteRecorder() {
   const calls = [];
@@ -181,6 +181,7 @@ function createRemoteRecorder() {
     mountCheckoutEmpty: record("checkoutEmpty"),
     mountCheckoutItems: record("checkoutItems"),
     mountCheckoutSummary: record("checkoutSummary"),
+    mountFaqFormulary: record("faqFormulary"),
     mountFormularySent: record("formularySent"),
     mountLoginForm: record("login"),
     mountNewPostFormulary: record("newPost"),

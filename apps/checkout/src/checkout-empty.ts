@@ -97,7 +97,12 @@ export function mountCheckoutEmpty(
     iframeElement.style.height = `${CHECKOUT_EMPTY_FALLBACK_HEIGHT_PX}px`;
   }
 
-  const iframeBridge = createIframeBridge(createFrameMessageEvents());
+  const iframeBridge = createIframeBridge(
+    createFrameMessageEvents({
+      frame: iframeElement instanceof HTMLIFrameElement ? iframeElement : null,
+      origin: new URL(iframeSource).origin,
+    }),
+  );
   const unsubscribeFromResize = iframeBridge.subscribeToIframeEvent(
     RESIZED_EVENT,
     (payload: unknown) => {
