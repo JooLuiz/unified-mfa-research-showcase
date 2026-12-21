@@ -4,7 +4,7 @@ This domain contains the cross-cutting layout components that wrap every page in
 
 ## Sub-projects
 
-- `header/` - React Web Component (`react-header-mfe`), exposed via Module Federation as `header/HeaderElement`. Default port: `4301`.
+- `header/` - React Web Component (`react-header-mfe`), exposed via Module Federation as `header/HeaderElement` and `header/MountHeader`. The shells use `mountHeader(container, { state, onNavigate, onLogout, onNotificationsSlot })`, which returns `{ update, unmount }`. Default port: `4301`.
 - `footer/` - Vue Web Component (`vue-footer-mfe`), exposed via Module Federation as `footer/FooterElement`. Default port: `4302`.
 
 Each sub-project is registered as an independent npm workspace under `apps/global-layout/*`.

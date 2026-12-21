@@ -172,14 +172,15 @@ Admin shell (`http://localhost:4600`):
 
 - **Module Federation** - all domain MFEs are exposed via Webpack's `ModuleFederationPlugin` and consumed by the two shells.
 - **Web Components** - Header (React), Footer (Vue), Product Showcase (Angular), Formulary Sent (Vue) are exposed as custom HTML elements.
-- **Iframes** - FAQ formulary (Vue) and Empty Checkout (Angular) are isolated in iframe pages and communicate via `window.postMessage`.
-- **Event-Emitter** - Shells dispatch and listen to native `CustomEvent` channels (`cart:add-item`, `cart:updateGlobalCart`, `auth:changed`, `auth:logout-request`, `host:navigate`, `host:logout`, `global:renderApp`).
-- **Local Notifications** - Each shell owns a page-local `CustomEvent` notification bus and persistent toast center for HTTP command outcomes. The bus and toast center come from the shared `packages/notifications` workspace (`@shared/notifications`), but each shell binds it to its own namespaced event channel (`ecommerce-shell:notification`, `social-media-shell:notification`, `admin-shell:notification`), so notifications do not cross shells, browser tabs, or reach the backend. A future event-mesh integration should adapt completion events into each shell's bus rather than being handled inside the toast UI.
+- **Mount Props and Callbacks** - The only shell ↔ remote contract. Each remote's `mount*(element, props)` gets data and callbacks; remotes that publish intents get the shell transport as the `transport` prop. The header is mounted with `mountHeader` and talks back through `onNavigate`, `onLogout`, and `onNotificationsSlot`.
+- **Iframes** - FAQ formulary (Vue), New Post formulary (Vue), and Empty Checkout (Angular) are isolated in iframe pages. They use `window.postMessage` only with the remote mount that owns the iframe, which checks the message's `source` and `origin`; shells never listen to `message`.
+- **In-Memory Shell Bus** - Each shell owns one in-memory bus (`createPageEvents()` in `@shared/server-events`) for `topic:event` contracts such as `navigation:render-requested`, `auth:session-changed`, `cart:item-add-requested`, and the catalog, checkout, account, and community intents remotes publish on their `transport` prop. There are no window or element `CustomEvent`s.
+- **Local Notifications** - Each shell owns a page-local notification bus (`notifications:raised` on its in-memory shell bus) and persistent toast center for HTTP command outcomes. The bus and toast center come from the shared `packages/notifications` workspace (`@shared/notifications`), but each shell binds it to its own bus, so notifications do not cross shells, browser tabs, or reach the backend. A future event-mesh integration should adapt completion events into each shell's bus rather than being handled inside the toast UI.
 - **API-Based** - Both shells fetch data from the mock service via the native `fetch` API.
 - **CSV Exports** - The account pages request authenticated CSV attachments directly over HTTP; this is the no-event-mesh control group for a future event-driven export completion flow.
 - **Admin Reads** - The admin shell reads all orders and posts over HTTP with an admin Bearer token; this is also part of the no-event-mesh control group.
-- **Web Storage** - PLP filters, auth tokens, and post-login redirects are persisted in `localStorage`/`sessionStorage`.
-- **Global State** - Each shell keeps an in-memory `appState` object and mirrors the cart to `window.__APP_SHELL_CART__`.
+- **Web Storage** - PLP filters, auth tokens, post-login redirects, and the guest stock session are persisted in `localStorage`; its `storage` event syncs logout across tabs. `sessionStorage` is not used.
+- **Global State** - Each shell keeps an in-memory `appState` object; nothing is shared through `window` globals. Cross-tab cart sync uses the server cart push and the `storage` event, not `BroadcastChannel`.
 - **Query Params** - PDP uses `?productId=`; cross-host banner redirects pass filters as query params.
 - **URL Changes** - Routing uses `history.pushState` and `popstate`; protected routes redirect to `/login`.
 
