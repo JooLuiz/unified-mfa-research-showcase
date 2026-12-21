@@ -12,6 +12,6 @@ alwaysApply: true
 - Edit `.claude/rules/` first, then copy the change to `.cursor/rules/` in the same change. Never edit
   `.cursor/rules/` on its own. When the two differ, `.claude/rules/` wins.
 - Adding, renaming, or deleting a rule in `.claude/rules/` does the same in `.cursor/rules/`.
-- Rules are identical on `main` and every `mesh/*` branch. A rule that applies to one branch says so in its text
+- Rules are identical on `main`, every `mesh/*` branch, and `minimal/main`. A rule that applies to one branch says so in its text
   and still lands on `main` first (see [mesh-tracks-main.mdc](./mesh-tracks-main.mdc)). Do not add branch-only
   rule files.
