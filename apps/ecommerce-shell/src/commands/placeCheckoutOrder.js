@@ -28,7 +28,8 @@ function calculateCheckoutTotals(appState) {
  * @param {{ request: Function }} transport - Shell event interface.
  * @param {object} appState - Shell state holding cart, coupon, products, and user.
  * @returns {Promise<{ ok: boolean }>} Whether the server accepted the order.
- * @sideEffects On success clears the local cart, tells other tabs, and navigates to /order-placed. The order write removes the saved row.
+ * @sideEffects On success clears the local cart and navigates to /order-placed. The order write removes the saved row
+ *   and the server pushes the empty cart to the user's other tabs.
  */
 async function placeCheckoutOrder(transport, appState) {
   await flushCartPersist();
