@@ -12,7 +12,7 @@ In-memory `{ publish, subscribe, request }` used by shared package contract test
 
 ## installBrowserTestDoubles.js
 
-In-memory `EventSource`, `sessionStorage`, and `fetch` for the stock, order-status, post-like, and session stream factories. Those factories do not take a `{ publish, subscribe }` transport; this double lets their tests run in Node and assert the SSE event names they listen for.
+In-memory `EventSource` and `fetch` for the stock, order-status, post-like, and session stream factories. Those factories do not take a `{ publish, subscribe }` transport; this double lets their tests run in Node and assert the SSE event names they listen for.
 
 ## mountVueComponent.js
 

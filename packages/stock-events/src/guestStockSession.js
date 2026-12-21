@@ -1,9 +1,9 @@
 /**
- * Owns the guest's per-tab stock identity.
- * Role: Reads or creates the sessionStorage-backed guest stock session id shared by the shared
+ * Owns the guest's per-browser stock identity.
+ * Role: Reads or creates the localStorage-backed guest stock session id shared by the shared
  *   watch stream and the shell's own reservation calls, so both always agree on one identity.
  * Not in this file: HTTP calls or the EventSource lifecycle.
- * Key dependencies: window.sessionStorage.
+ * Key dependencies: localStorage. Every tab of the browser shares one guest id, like the visitor cart.
  * See also: src/createStockWatchClient.js; src/stockReservationCommands.js.
  */
 
@@ -14,18 +14,18 @@ function generateGuestStockSessionId() {
 }
 
 /**
- * Reads this tab's guest stock session id, creating and storing one on first use.
+ * Reads this browser's guest stock session id, creating and storing one on first use.
  *
- * @returns {string} Stable guest session id for the lifetime of this tab.
- * @sideEffects Writes sessionStorage on first call in a given tab.
+ * @returns {string} Stable guest session id shared by every tab of this browser.
+ * @sideEffects Writes localStorage on the first call in this browser.
  */
 function getOrCreateGuestStockSessionId() {
-  const existingSessionId = window.sessionStorage.getItem(GUEST_STOCK_SESSION_STORAGE_KEY);
+  const existingSessionId = localStorage.getItem(GUEST_STOCK_SESSION_STORAGE_KEY);
   if (existingSessionId) {
     return existingSessionId;
   }
   const nextSessionId = generateGuestStockSessionId();
-  window.sessionStorage.setItem(GUEST_STOCK_SESSION_STORAGE_KEY, nextSessionId);
+  localStorage.setItem(GUEST_STOCK_SESSION_STORAGE_KEY, nextSessionId);
   return nextSessionId;
 }
 

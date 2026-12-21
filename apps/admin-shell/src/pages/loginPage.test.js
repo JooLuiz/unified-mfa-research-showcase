@@ -23,7 +23,7 @@ const { createPageRoot } = await installPageDocument();
 const { renderLoginPage } = await loadAppModule(new URL("./loginPage.js", import.meta.url).href);
 
 test("sends an admin who is already signed in to the remembered path", async () => {
-  sessionStorage.setItem(POST_LOGIN_REDIRECT_STORAGE_KEY, "/orders");
+  localStorage.setItem(POST_LOGIN_REDIRECT_STORAGE_KEY, "/orders");
   resetLocation("/login");
   const pageRoot = createPageRoot();
   await renderLoginPage(

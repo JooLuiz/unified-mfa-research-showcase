@@ -58,7 +58,6 @@ const browserWindow = {
   clearTimeout(timerId) {
     nativeClearTimeout(timerId);
   },
-  sessionStorage: createMemoryStorage(),
   location: {},
 };
 
@@ -148,5 +147,4 @@ globalThis.EventSource = InertEventSource;
 globalThis.WebSocket = InertWebSocket;
 globalThis.window = browserWindow;
 globalThis.localStorage = createMemoryStorage();
-globalThis.sessionStorage = browserWindow.sessionStorage;
 globalThis.history = browserWindow.history;

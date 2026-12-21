@@ -63,23 +63,14 @@ export class FakeEventSource {
 }
 
 /**
- * Installs EventSource, sessionStorage, and window timers for one test process.
+ * Installs EventSource and window timers for one test process.
  *
  * @returns {void}
  * @sideEffects Assigns global EventSource, window, and a resolving fetch.
  */
 export function installBrowserTestDoubles() {
-  const storage = new Map();
   globalThis.EventSource = FakeEventSource;
   globalThis.window = {
-    sessionStorage: {
-      getItem(key) {
-        return storage.has(key) ? storage.get(key) : null;
-      },
-      setItem(key, value) {
-        storage.set(key, value);
-      },
-    },
     setTimeout(callback, delayMs) {
       return globalThis.setTimeout(callback, delayMs);
     },

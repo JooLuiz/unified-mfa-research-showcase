@@ -25,7 +25,7 @@ const { renderLoginPage } = await loadAppModule(
 );
 
 queueTest("sends a signed-in member to the remembered path", async () => {
-  sessionStorage.setItem(POST_LOGIN_REDIRECT_STORAGE_KEY, "/posts");
+  localStorage.setItem(POST_LOGIN_REDIRECT_STORAGE_KEY, "/posts");
   resetLocation("/login");
   await renderLoginPage(
     { authToken: "token-01", currentUser: { id: "user-01", username: "ada" } },

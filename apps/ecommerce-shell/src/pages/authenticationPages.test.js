@@ -48,7 +48,7 @@ const { renderLoginPage } = await loadAppModule(
 );
 
 test("sends a signed-in shopper to the remembered path", async () => {
-  sessionStorage.setItem(POST_LOGIN_REDIRECT_STORAGE_KEY, "/checkout");
+  localStorage.setItem(POST_LOGIN_REDIRECT_STORAGE_KEY, "/checkout");
   resetLocation("/login");
   await renderLoginPage(
     { authToken: "token-01", currentUser: { id: "user-01", username: "ada" } },

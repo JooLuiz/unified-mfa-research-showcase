@@ -1,8 +1,8 @@
 /**
  * Reads and writes the social shell's auth and redirect storage.
- * Role: Owns the localStorage auth record and the sessionStorage post-login redirect.
+ * Role: Owns the localStorage auth record and the localStorage post-login redirect.
  * Not in this file: Login requests, logout navigation, or event publication.
- * Key dependencies: Browser localStorage and sessionStorage; src/utils/constants.js storage keys.
+ * Key dependencies: Browser localStorage; src/utils/constants.js storage keys.
  * See also: src/utils/authActions.js.
  */
 
@@ -43,7 +43,7 @@ function readStoredAuthRecord() {
  * @param {string | null} token - Bearer token, or null to clear storage.
  * @param {object | null} user - Public user record, or null to clear storage.
  * @returns {void}
- * @sideEffects Mutates localStorage.
+ * @sideEffects Mutates localStorage. Clearing also drops a pending post-login redirect.
  */
 function writeStoredAuthRecord(token, user) {
   if (token && user) {
@@ -54,6 +54,7 @@ function writeStoredAuthRecord(token, user) {
 
   localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
   localStorage.removeItem(AUTH_USER_STORAGE_KEY);
+  localStorage.removeItem(POST_LOGIN_REDIRECT_STORAGE_KEY);
 }
 
 /**
@@ -61,25 +62,25 @@ function writeStoredAuthRecord(token, user) {
  *
  * @param {string | null | undefined} redirectPath - Path to restore after login.
  * @returns {void}
- * @sideEffects Writes sessionStorage when a path is provided.
+ * @sideEffects Writes localStorage when a path is provided.
  */
 function storePostLoginRedirect(redirectPath) {
   if (!redirectPath) {
     return;
   }
-  sessionStorage.setItem(POST_LOGIN_REDIRECT_STORAGE_KEY, redirectPath);
+  localStorage.setItem(POST_LOGIN_REDIRECT_STORAGE_KEY, redirectPath);
 }
 
 /**
  * Returns and clears the stored post-login redirect path.
  *
  * @returns {string | null} Stored path, or null when none was saved.
- * @sideEffects Removes the redirect key from sessionStorage when present.
+ * @sideEffects Removes the redirect key from localStorage when present.
  */
 function takePostLoginRedirect() {
-  const redirectPath = sessionStorage.getItem(POST_LOGIN_REDIRECT_STORAGE_KEY);
+  const redirectPath = localStorage.getItem(POST_LOGIN_REDIRECT_STORAGE_KEY);
   if (redirectPath) {
-    sessionStorage.removeItem(POST_LOGIN_REDIRECT_STORAGE_KEY);
+    localStorage.removeItem(POST_LOGIN_REDIRECT_STORAGE_KEY);
   }
   return redirectPath;
 }
