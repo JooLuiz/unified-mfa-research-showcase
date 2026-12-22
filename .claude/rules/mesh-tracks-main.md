@@ -30,3 +30,17 @@ builds on v02. Every commit on v01 must also be on v02, and every commit on v02 
 - After a change merges to `main`, merge `main` into v01, then v01 into v02, then v02 into v03.
 - Changes made on v02 stay on v02, and changes made on v03 stay on v03. Never merge v03 into v02 or v01, and never
   merge v02 into v01.
+
+## minimal/main
+
+`minimal/main` is `main` with as few communication methods as possible (see
+[communication-methods-restrictions.md](./communication-methods-restrictions.md)). It tracks `main` the same way the
+mesh branches do, but it is a separate line: it is not part of the mesh chain.
+
+- `minimal/main` receives `main`'s changes only by merging `main` into it. No patch, no cherry-pick, no editing the
+  same lines by hand.
+- `git rev-list --count minimal/main..main` must print `0` before `minimal/main` work begins, and again before a
+  `minimal/main` pull request is opened.
+- After a change merges to `main`, merge `main` into `minimal/main` as well as into the mesh chain.
+- Changes made on `minimal/main` stay on `minimal/main`. Never merge it into `main` or any `mesh/*` branch, and never
+  merge a `mesh/*` branch into it.
