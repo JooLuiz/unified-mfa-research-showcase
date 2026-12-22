@@ -8,9 +8,11 @@
  */
 
 import { MOCK_API_BASE_URL } from "../utils/constants";
+import { writePlpFiltersToLocation } from "../utils/PLPFilterActions";
 
 /**
  * Renders the product list page. Filter-apply intents are handled by the listeners main.js registers.
+ * The current filters are written into the URL first, so a reload restores them.
  *
  * @param {object} appState - Shell state holding plpFilters and plpSortBy.
  * @param {HTMLElement} pageMount - Route container element.
@@ -19,6 +21,7 @@ import { MOCK_API_BASE_URL } from "../utils/constants";
  * @returns {Promise<void>}
  */
 async function renderProductListPage(appState, pageMount, modules, activeCleanupFunctions) {
+  writePlpFiltersToLocation(appState.plpFilters);
   pageMount.innerHTML = `<section id="plpMount"></section>`;
   const plpMount = pageMount.querySelector("#plpMount");
 

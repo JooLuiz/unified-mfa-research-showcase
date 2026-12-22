@@ -6,7 +6,6 @@ import {
   renderAccountPage,
 } from "./renderActions";
 import { MOCK_API_BASE_URL } from "./constants";
-import { navigate } from "./navigate";
 
 function createPageApp(renderPage) {
   let cleanupFunctions = [];
@@ -55,9 +54,7 @@ const accountPageApp = createPageApp(renderAccountPage);
 
 const notificationsPageApp = createPageApp(async (appState, domElement, modules, cleanupFunctions) => {
   if (modules.mountNotificationsPage) {
-    const cleanup = modules.mountNotificationsPage(domElement, {
-      navigate,
-    });
+    const cleanup = modules.mountNotificationsPage(domElement);
     if (typeof cleanup === "function") {
       cleanupFunctions.push(cleanup);
     }
@@ -73,7 +70,6 @@ const singlePostPageApp = createPageApp(async (appState, domElement, modules, cl
       apiBaseUrl: MOCK_API_BASE_URL,
       authToken: appState.authToken,
       currentUserId: appState.currentUser?.id,
-      navigate,
       canLike: true,
     });
     if (typeof cleanup === "function") {

@@ -84,6 +84,7 @@ async function configureAndStartEventGateway() {
       postLikeEventStream.forgetClient(clientId);
       communityPostEventStream.forgetClient(clientId);
       notificationInboxEventStream.forgetClient(clientId);
+      sessionEventStream.forgetClient(clientId);
       const guestSessionId = stockEventStream.takeGuestSessionForClient(clientId);
       stockEventStream.forgetClient(clientId);
       if (guestSessionId) {

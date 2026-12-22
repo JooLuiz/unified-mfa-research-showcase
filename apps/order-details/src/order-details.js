@@ -14,7 +14,7 @@ import { OrderDetailsComponent } from "./OrderDetailsView";
  * Mounts the order details view into a host container.
  *
  * @param {HTMLElement} containerElement - Host-owned mount element.
- * @param {{ order?: object, apiBaseUrl?: string, actor?: string, transport?: { request: Function }, onStatusRejected?: () => void }} props - Optional pre-loaded order, mock API base URL, viewer role, host shell event interface, and rejection handler.
+ * @param {{ order?: object, apiBaseUrl?: string, actor?: string, transport?: { request: Function, publish: Function } }} props - Optional pre-loaded order, mock API base URL, viewer role, and host shell event interface. A rejected status write raises a toast on that interface.
  * @returns {() => void} Cleanup that unmounts the Vue app.
  */
 export function mountOrderDetails(containerElement, props) {
@@ -23,7 +23,6 @@ export function mountOrderDetails(containerElement, props) {
     apiBaseUrl: props.apiBaseUrl,
     actor: props.actor,
     transport: props.transport,
-    onStatusRejected: props.onStatusRejected,
   });
   orderDetailsApp.mount(containerElement);
 

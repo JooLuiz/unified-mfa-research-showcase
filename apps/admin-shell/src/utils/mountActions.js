@@ -7,7 +7,6 @@
  */
 
 import { isAuthenticated } from "./authActions";
-import { navigate } from "./navigate";
 
 function buildHeaderState(appState) {
   return {
@@ -29,9 +28,7 @@ function mountHeaderAndFooter(appState, layoutMounts, modules, activeCleanupFunc
     setTimeout(() => {
       const bellSlot = headerElement.querySelector("#notificationBellMount");
       if (bellSlot) {
-        const cleanupBell = modules.mountNotificationBell(bellSlot, {
-          navigate,
-        });
+        const cleanupBell = modules.mountNotificationBell(bellSlot);
         if (typeof cleanupBell === "function" && Array.isArray(activeCleanupFunctions)) {
           activeCleanupFunctions.push(cleanupBell);
         }

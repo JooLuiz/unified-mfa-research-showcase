@@ -81,7 +81,7 @@ function createShellEvents(transport) {
    * @param {string | null} path - Relative path to remember, or null when consumed/cleared.
    * @returns {void}
    * @sideEffects Publishes a local navigation.post-login-redirect-changed message.
-   * @note sessionStorage remains the reload/tab cache; this event is live coordination only.
+   * @note The shell keeps the path in memory; this event is live coordination only.
    */
   function publishPostLoginRedirectChanged(path) {
     if (path === null || path === undefined) {

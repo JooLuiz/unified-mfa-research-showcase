@@ -1,14 +1,15 @@
 /**
- * Persists ecommerce PLP filters and applies promotional filters carried on the /products URL.
- * Role: Owns the localStorage cache, publishes catalog.filters-changed on write, and hydrates filters from a cross-shell redirect.
+ * Keeps ecommerce PLP filters in shell state and in the /products URL.
+ * Role: Writes the filters to the /products query string, publishes catalog.filters-changed on
+ *   write, and restores filters from the URL (a reload or a cross-shell redirect).
  * Not in this file: Product list UI, mesh configuration, or route rendering.
- * Key dependencies: src/events/eventBus.js; src/utils/constants.js FILTER_STORAGE_KEY.
+ * Key dependencies: src/events/eventBus.js; window.location and history.replaceState.
  * See also: MESH_IMPLEMENTATIONS/storage-coordination.md; apps/social-media-shell/src/main.js (builds the products URL).
  */
 
-import { FILTER_STORAGE_KEY } from "./constants";
 import { publishPlpFiltersChanged } from "../events/eventBus";
 
+const PRODUCT_LIST_PATH = "/products";
 const PROMOTIONAL_FILTER_QUERY_KEYS = [
   "searchQuery",
   "minPrice",
@@ -17,45 +18,47 @@ const PROMOTIONAL_FILTER_QUERY_KEYS = [
 ];
 
 /**
- * Hydrates appState.plpFilters from localStorage.
+ * Writes PLP filters into the query string while the page is on /products.
+ * Other routes keep their URL; the filters stay in shell state until /products renders again.
  *
- * @param {{ plpFilters: object }} appState - Shell state holding PLP filters.
+ * @param {{ searchQuery?: string, minPrice?: string, maxPrice?: string, categoryIds?: string[] }} filters - Current filters.
  * @returns {void}
- * @sideEffects May mutate appState.plpFilters from the localStorage cache.
- * @note Call publishPlpFiltersChanged after mesh is configured so bootstrap hydrate syncs subscribers.
+ * @sideEffects Calls history.replaceState on /products. Keeps other query params.
  */
-function readStoredPLPFilters(appState) {
-  try {
-    const storedValue = localStorage.getItem(FILTER_STORAGE_KEY);
-    if (!storedValue) {
-      return;
+function writePlpFiltersToLocation(filters) {
+  if (window.location.pathname !== PRODUCT_LIST_PATH) {
+    return;
+  }
+  const queryParams = new URLSearchParams(window.location.search);
+  PROMOTIONAL_FILTER_QUERY_KEYS.forEach((queryKey) => queryParams.delete(queryKey));
+  const categoryIds = Array.isArray(filters?.categoryIds) ? filters.categoryIds : [];
+  const values = {
+    searchQuery: String(filters?.searchQuery || "").trim(),
+    minPrice: String(filters?.minPrice || "").trim(),
+    maxPrice: String(filters?.maxPrice || "").trim(),
+    categoryIds: categoryIds.join(","),
+  };
+  PROMOTIONAL_FILTER_QUERY_KEYS.forEach((queryKey) => {
+    if (values[queryKey]) {
+      queryParams.set(queryKey, values[queryKey]);
     }
-    const parsedValue = JSON.parse(storedValue);
-    const storedCategoryIds = Array.isArray(parsedValue.categoryIds)
-      ? parsedValue.categoryIds.filter(
-          (categoryId) => typeof categoryId === "string",
-        )
-      : [];
-    appState.plpFilters = {
-      searchQuery: parsedValue.searchQuery || "",
-      minPrice: parsedValue.minPrice || "",
-      maxPrice: parsedValue.maxPrice || "",
-      categoryIds: storedCategoryIds,
-    };
-  } catch (error) {
-    console.warn("Unable to parse stored PLP filters", error);
+  });
+  const queryString = queryParams.toString();
+  const nextUrl = `${PRODUCT_LIST_PATH}${queryString ? `?${queryString}` : ""}${window.location.hash}`;
+  if (nextUrl !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+    window.history.replaceState(window.history.state, "", nextUrl);
   }
 }
 
 /**
- * Writes PLP filters to localStorage and publishes a local mesh snapshot.
+ * Writes PLP filters to the /products URL and publishes a local mesh snapshot.
  *
  * @param {{ plpFilters: object }} appState - Shell state holding PLP filters.
  * @returns {void}
- * @sideEffects Writes localStorage and publishes catalog.filters-changed.
+ * @sideEffects May replace the history entry, and publishes catalog.filters-changed.
  */
 function storePLPFilters(appState) {
-  localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(appState.plpFilters));
+  writePlpFiltersToLocation(appState.plpFilters);
   publishPlpFiltersChanged(appState.plpFilters);
 }
 
@@ -115,8 +118,8 @@ function readPlpFiltersFromSearch(search) {
  *
  * @param {object} appState - Shell state holding plpFilters.
  * @param {string} [search] - Location search to read. Defaults to the current page search.
- * @returns {boolean} True when the URL replaced the stored filters.
- * @sideEffects Writes ecommerce-shell:plp-filters when the URL contains promotional filters.
+ * @returns {boolean} True when the URL replaced the shell filters.
+ * @sideEffects Publishes catalog.filters-changed when the URL contains promotional filters.
  */
 function applyPlpFiltersFromLocation(appState, search = window.location.search) {
   const filtersFromSearch = readPlpFiltersFromSearch(search);
@@ -129,8 +132,8 @@ function applyPlpFiltersFromLocation(appState, search = window.location.search) 
 }
 
 export {
-  readStoredPLPFilters,
   storePLPFilters,
+  writePlpFiltersToLocation,
   normalizePlpFilters,
   applyPlpFiltersFromLocation,
 };

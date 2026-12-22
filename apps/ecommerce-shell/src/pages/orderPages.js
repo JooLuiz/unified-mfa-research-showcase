@@ -13,7 +13,6 @@ import {
 } from "../utils/authActions";
 import { MOCK_API_BASE_URL } from "../utils/constants";
 import { shellTransport } from "../events/eventBus";
-import { publishNotification } from "../notifications/notificationAdapter";
 
 /**
  * Renders the order details page, redirecting to login when unauthenticated.
@@ -53,13 +52,6 @@ async function renderOrderDetailsPage(appState, pageMount, modules, activeCleanu
       apiBaseUrl: MOCK_API_BASE_URL,
       actor: "customer",
       transport: shellTransport,
-      onStatusRejected: () => {
-        publishNotification({
-          type: "error",
-          title: "Status change rejected",
-          message: "That status change is not allowed.",
-        });
-      },
     }),
   );
 }

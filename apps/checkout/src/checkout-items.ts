@@ -35,15 +35,10 @@ export type CartItem = {
 
 type ProductsById = Record<string, Product>;
 
-type SubscribeToCartChanges = (
-  listener: (cartItems: CartItem[]) => void,
-) => () => void;
-
 export type CheckoutItemsProps = {
   cartItems: CartItem[];
   productsById: ProductsById;
   apiBaseUrl?: string | null;
-  subscribeToCartChanges: SubscribeToCartChanges;
 };
 
 const normalizeQuantity = (nextQuantity: number): number => {

@@ -2,7 +2,8 @@
  * Renders the full notification inbox page.
  * Role: Lists every inbox row for the signed-in shell and offers mark-one and mark-all read actions.
  * Not in this file: Row markup (NotificationItemRow.js) or the inbox HTTP client.
- * Key dependencies: @shared/notification-inbox-events.
+ * Key dependencies: @shared/notification-inbox-events; @shared/shell-events (opening a link
+ *   publishes navigation:path-requested for the shell).
  * See also: apps/notifications/src/NotificationItemRow.js.
  */
 
@@ -12,15 +13,18 @@ import {
   markNotificationRead,
   markAllNotificationsRead,
 } from "@shared/notification-inbox-events";
+import { createPageEvents } from "@shared/server-events";
+import { createShellEvents } from "@shared/shell-events";
 import { NotificationItemRow } from "./NotificationItemRow";
+
+const { publishPathRequested } = createShellEvents(createPageEvents());
 
 /**
  * Renders the inbox page.
  *
- * @param {{ navigate?: (path: string) => void }} pageProps - Shell navigation used when a row with a link is opened.
  * @returns {import("react").ReactElement} The inbox heading, mark-all action, and row list.
  */
-export function NotificationsPageView({ navigate }) {
+export function NotificationsPageView() {
   const [notifications, setNotifications] = useState([]);
 
   useEffect(() => {
@@ -44,8 +48,8 @@ export function NotificationsPageView({ navigate }) {
 
   const handleOpenLink = (notification) => {
     void markNotificationRead(notification.id);
-    if (notification.link && typeof navigate === "function") {
-      navigate(notification.link);
+    if (notification.link) {
+      publishPathRequested(notification.link);
     }
   };
 

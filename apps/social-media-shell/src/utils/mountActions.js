@@ -8,7 +8,6 @@
 
 import { isAuthenticated } from "./authActions";
 import { subscribeToAuthSessionChanges } from "../events/eventBus";
-import { navigate } from "./navigate";
 
 /** @type {HTMLElement | null} */
 let mountedHeaderElement = null;
@@ -71,9 +70,7 @@ function createHeaderApp() {
       if (headerElement && isAuthenticated(storedAppState) && modules?.mountNotificationBell) {
         const bellSlot = headerElement.querySelector("#notificationBellMount");
         if (bellSlot) {
-          cleanupBell = modules.mountNotificationBell(bellSlot, {
-            navigate,
-          });
+          cleanupBell = modules.mountNotificationBell(bellSlot);
         }
       }
     };

@@ -18,7 +18,7 @@ import React, { useEffect } from "react";
 import { createPageEvents } from "@shared/server-events";
 import { createCommunityEvents } from "@shared/community-events";
 
-const { publishPostLiked, publishPostLikesWatching, publishAuthorSelected } =
+const { publishPostLiked, publishPostLikesWatching, publishAuthorSelected, publishPostOpened } =
   createCommunityEvents(createPageEvents());
 
 function formatPostDate(isoDateString) {
@@ -37,14 +37,16 @@ function formatPostDate(isoDateString) {
  *
  * The author control shows the full name and exposes the username as its accessible name.
  *
- * @param {{ post: object, layoutMode?: string, onPostClick?: (post: object) => void, currentUserId?: string }} cardProps - Post data, an optional card click handler, and the viewer's id (absent for a guest).
+ * A clickable card publishes community/post-opened; the shell decides where that goes.
+ *
+ * @param {{ post: object, layoutMode?: string, cardsClickable?: boolean, currentUserId?: string }} cardProps - Post data, whether the card opens the post, and the viewer's id (absent for a guest).
  */
-function PostCardView({ post, layoutMode, onPostClick, currentUserId }) {
+function PostCardView({ post, layoutMode, cardsClickable, currentUserId }) {
   const author = post.author || {};
   const authorDisplayName = author.fullName || author.username || "Unknown user";
   const cardClassName = [
     layoutMode === "grid" ? "post-card post-card-grid" : "post-card",
-    typeof onPostClick === "function" ? "post-card-clickable" : "",
+    cardsClickable ? "post-card-clickable" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -65,8 +67,8 @@ function PostCardView({ post, layoutMode, onPostClick, currentUserId }) {
       : undefined;
 
   const handleCardClick = () => {
-    if (typeof onPostClick === "function") {
-      onPostClick(post);
+    if (cardsClickable) {
+      publishPostOpened(post.id);
     }
   };
 

@@ -1,5 +1,5 @@
 /**
- * Handles a member's like, author, and new-post requests from the post remotes.
+ * Handles a member's like, author, open-post, and new-post requests from the post remotes.
  * Role: One place for the outcome of each community request. Pages call these from remote
  *   callback props, and a shell may also register them as intent listeners.
  * Not in this file: How a request reaches the shell, or the like and post HTTP details.
@@ -13,6 +13,7 @@ import { isAuthenticated } from "../utils/authActions";
 import { publishNotification } from "../notifications/notificationAdapter";
 import { persistNewPost } from "../commands/postCommands";
 import { toggleLikeForPost } from "../commands/postLikeCommands";
+import { navigate } from "../utils/navigate";
 
 /**
  * Creates the community request handlers for one shell state.
@@ -24,6 +25,7 @@ import { toggleLikeForPost } from "../commands/postLikeCommands";
  * @returns {{
  *   onPostLiked: (payload: { postId: string }) => Promise<unknown>,
  *   onAuthorSelected: (payload: { author?: object }) => void,
+ *   onPostOpened: (payload: { postId: string }) => void,
  *   onPostSubmitted: (payload: { content: string, imageUrl?: string }) => Promise<{ ok: boolean } | undefined>,
  * }} Handlers.
  */
@@ -39,6 +41,9 @@ function createCommunityIntentHandlers(
     },
     onAuthorSelected() {
       // Author profiles are not a route yet, so selecting an author changes nothing.
+    },
+    onPostOpened({ postId }) {
+      navigate(`/posts/${encodeURIComponent(postId)}`);
     },
     async onPostSubmitted(payload) {
       if (!isAuthenticated(appState)) {

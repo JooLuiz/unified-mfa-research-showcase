@@ -78,11 +78,6 @@ async function renderCheckoutPage(appState, pageMount, modules, activeCleanupFun
       cartItems: appState.cartItems,
       productsById: appState.productsById,
       apiBaseUrl: MOCK_API_BASE_URL,
-      // Cart listeners are called with no payload. The line list reads the cart this page already committed.
-      subscribeToCartChanges: (listener) =>
-        subscribeToCartChanges(() => {
-          listener(appState.cartItems);
-        }),
     }),
   );
 

@@ -1,12 +1,14 @@
 /**
  * One session subscription per tab.
- * Role: Starts and stops the session/revoked subscription, announces session/watching, and suppresses the tab that is signing itself out.
+ * Role: Starts and stops the session/revoked and session/ended subscriptions, announces session/watching, and suppresses the tab that is signing itself out.
+ *   Listeners live here, so they survive the stop/start that follows a mesh reconnect.
  * Not in this file: The sign-out HTTP command (src/sessionRevocationCommands.js).
  * Key dependencies: src/sessionEventsContracts.js. The caller supplies the transport.
  * See also: src/sessionEventsClient.js.
  */
 
 import {
+  SESSION_ENDED_EVENT,
   SESSION_REVOKED_EVENT,
   SESSION_TOPIC,
   SESSION_WATCHING_EVENT,
@@ -60,12 +62,15 @@ function openTransport(transport) {
 /**
  * Creates a tab-scoped session subscription.
  *
- * @returns {{ start: (transport: { subscribe: Function }) => void, stop: () => void, markLocalSignOut: () => void, subscribe: (listener: () => void) => () => void }} Session controls.
+ * @returns {{ start: (transport: { subscribe: Function }) => void, stop: () => void, markLocalSignOut: () => void, subscribe: (listener: () => void) => () => void, subscribeToEnded: (listener: () => void) => () => void }} Session controls.
  */
 function createSessionStreamSession() {
   /** @type {Set<() => void>} */
   const listeners = new Set();
+  /** @type {Set<() => void>} */
+  const endedListeners = new Set();
   let unsubscribeFromTransport = null;
+  let unsubscribeFromEnded = null;
   let ignoreIncomingRevocation = false;
 
   /**
@@ -73,7 +78,7 @@ function createSessionStreamSession() {
    *
    * @param {{ subscribe: Function }} transport - Event interface.
    * @returns {void}
-   * @sideEffects Subscribes to session/revoked, publishes session/watching, and clears a previous local sign-out suppression.
+   * @sideEffects Subscribes to session/revoked and session/ended, publishes session/watching, and clears a previous local sign-out suppression.
    */
   function start(transport) {
     if (unsubscribeFromTransport) {
@@ -87,6 +92,9 @@ function createSessionStreamSession() {
       }
       listeners.forEach((listener) => listener());
     });
+    unsubscribeFromEnded = transport.subscribe(SESSION_TOPIC, SESSION_ENDED_EVENT, () => {
+      endedListeners.forEach((listener) => listener());
+    });
   }
 
   /**
@@ -99,6 +107,10 @@ function createSessionStreamSession() {
     if (unsubscribeFromTransport) {
       unsubscribeFromTransport();
       unsubscribeFromTransport = null;
+    }
+    if (unsubscribeFromEnded) {
+      unsubscribeFromEnded();
+      unsubscribeFromEnded = null;
     }
   }
 
@@ -126,7 +138,21 @@ function createSessionStreamSession() {
     };
   }
 
-  return { start, stop, markLocalSignOut, subscribe };
+  /**
+   * Subscribes a listener to session.ended (another tab with this token logged out).
+   *
+   * @param {() => void} listener - Called once per push.
+   * @returns {() => void} Unsubscribe function.
+   * @sideEffects Registers the listener.
+   */
+  function subscribeToEnded(listener) {
+    endedListeners.add(listener);
+    return function unsubscribeFromSessionEnded() {
+      endedListeners.delete(listener);
+    };
+  }
+
+  return { start, stop, markLocalSignOut, subscribe, subscribeToEnded };
 }
 
 export { createSessionStreamSession };

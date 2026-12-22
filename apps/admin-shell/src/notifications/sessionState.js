@@ -1,16 +1,19 @@
 /**
  * Reads and writes the admin shell's auth and redirect storage.
- * Role: Owns the localStorage auth record and the sessionStorage post-login redirect.
+ * Role: Owns the localStorage auth record and the in-memory post-login redirect.
+ *   The redirect lives for this page load only; the auth record survives a reload.
  * Not in this file: Login requests, logout navigation, or event publication.
- * Key dependencies: Browser localStorage and sessionStorage; src/utils/constants.js storage keys.
+ * Key dependencies: Browser localStorage; src/utils/constants.js storage keys.
  * See also: src/utils/authActions.js.
  */
 
 import {
   AUTH_TOKEN_STORAGE_KEY,
   AUTH_USER_STORAGE_KEY,
-  POST_LOGIN_REDIRECT_STORAGE_KEY,
 } from "../utils/constants";
+
+/** @type {string | null} */
+let postLoginRedirect = null;
 
 /**
  * Reads the stored auth token and user, if both are present and parseable.
@@ -60,26 +63,24 @@ function writeStoredAuthRecord(token, user) {
  *
  * @param {string | null | undefined} redirectPath - Path to restore after login.
  * @returns {void}
- * @sideEffects Writes sessionStorage when a path is provided.
+ * @sideEffects Replaces the in-memory redirect when a path is provided.
  */
 function storePostLoginRedirect(redirectPath) {
   if (!redirectPath) {
     return;
   }
-  sessionStorage.setItem(POST_LOGIN_REDIRECT_STORAGE_KEY, redirectPath);
+  postLoginRedirect = redirectPath;
 }
 
 /**
  * Returns and clears the stored post-login redirect path.
  *
  * @returns {string | null} Stored path, or null when none was saved.
- * @sideEffects Removes the redirect key from sessionStorage when present.
+ * @sideEffects Clears the in-memory redirect.
  */
 function takePostLoginRedirect() {
-  const redirectPath = sessionStorage.getItem(POST_LOGIN_REDIRECT_STORAGE_KEY);
-  if (redirectPath) {
-    sessionStorage.removeItem(POST_LOGIN_REDIRECT_STORAGE_KEY);
-  }
+  const redirectPath = postLoginRedirect;
+  postLoginRedirect = null;
   return redirectPath;
 }
 

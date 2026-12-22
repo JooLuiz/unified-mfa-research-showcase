@@ -1,7 +1,7 @@
 import "./styles.css";
 
 import { createAuthSessionLifecycle, createRenderedSessionMarker } from "@shared/shell-events";
-import { readStoredPLPFilters, applyPlpFiltersFromLocation } from "./utils/PLPFilterActions";
+import { applyPlpFiltersFromLocation } from "./utils/PLPFilterActions";
 import {
   readStoredAuth,
   clearAuthSession,
@@ -43,6 +43,7 @@ import {
   stopCustomerOrderStatusStream,
 } from "@shared/order-status-events";
 import {
+  announceLogout,
   startSessionLiveEvents,
   stopSessionLiveEvents,
   subscribeToSessionRevoked,
@@ -142,6 +143,9 @@ const shellEventHandlers = {
     void pageRenderer.render();
   },
   onLogoutRequested: () => {
+    if (appState.authToken) {
+      announceLogout(shellTransport);
+    }
     endCartSession(appState);
     clearAuthSession(appState);
     navigate("/");
@@ -223,7 +227,6 @@ subscribeToSessionRevoked(() => {
 });
 
 async function bootstrap() {
-  readStoredPLPFilters(appState);
   readStoredAuth(appState);
   authSession.start();
   // The notification subscribe and promotional catalog publish have to follow

@@ -16,7 +16,7 @@ import { MOCK_API_BASE_URL } from "../utils/constants";
  * @param {object} appState - Shell state holding plpFilters.
  * @param {object} promotionFilters - Raw filter values carried by the banner.
  * @returns {void}
- * @sideEffects Persists PLP filters to localStorage and navigates.
+ * @sideEffects Stores the PLP filters in shell state and navigates; /products writes them to the URL.
  */
 function applyPromotionFilters(appState, promotionFilters) {
   appState.plpFilters = normalizePlpFilters(promotionFilters || {});

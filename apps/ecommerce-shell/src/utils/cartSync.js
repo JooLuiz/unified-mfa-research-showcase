@@ -1,12 +1,13 @@
 /**
  * Keeps the ecommerce shell cart aligned with the saved user cart.
  * Role: Hydrates and saves the signed-in cart, merges a guest cart at login, and applies carts pushed over Event Mesh.
- *   Other tabs follow through the server cart/live-changed push and the native storage event, with no in-browser channel.
+ *   Other tabs follow through the server cart/live-changed and session/ended pushes, with no in-browser channel.
  * Not in this file: HTTP request details (src/commands/cartCommands.js) or cart math (src/utils/cartActions.js).
- * Key dependencies: src/events/cartLiveEvents.js; localStorage auth key; src/commands/cartCommands.js; src/utils/cartPersist.js; src/utils/cartSnapshot.js.
+ * Key dependencies: src/events/cartLiveEvents.js; @shared/session-events; src/commands/cartCommands.js; src/utils/cartPersist.js; src/utils/cartSnapshot.js.
  * See also: src/main.js; src/commands/placeCheckoutOrder.js.
  */
 
+import { subscribeToSessionEnded } from "@shared/session-events";
 import { getOrCreateGuestStockSessionId } from "@shared/stock-events";
 import { fetchSavedCart, saveSavedCart } from "../commands/cartCommands";
 import { shellTransport } from "../events/eventBus";
@@ -15,9 +16,8 @@ import { publishCartChanged } from "../events/eventBus";
 import { clearAuthSession } from "./authActions";
 import { flushCartPersist, isCartPersistBusy, resumeCartPersist, runWithoutCartPersist, scheduleCartPersist, suspendCartPersist } from "./cartPersist";
 import { cloneAppliedCoupon, cloneCartItems, mergeCartItems } from "./cartSnapshot";
-import { AUTH_TOKEN_STORAGE_KEY } from "./constants";
 
-let storageListenerAttached = false;
+let endedSessionListenerAttached = false;
 let liveCartListenerAttached = false;
 let lastAppliedCartUpdatedAt = null;
 
@@ -69,21 +69,18 @@ function forgetAppliedCartVersion() {
 }
 
 /**
- * Clears this tab when another tab removes the shared auth token.
+ * Clears this tab when another tab with the same token logs out.
  *
  * @param {object} appState - Shell state for this tab.
  * @returns {void}
- * @sideEffects Subscribes once to window storage events.
+ * @sideEffects Subscribes once to the server session/ended push.
  */
-function listenForLoggedOutStorage(appState) {
-  if (storageListenerAttached) {
+function listenForEndedSession(appState) {
+  if (endedSessionListenerAttached) {
     return;
   }
-  storageListenerAttached = true;
-  window.addEventListener("storage", (storageEvent) => {
-    if (storageEvent.key !== AUTH_TOKEN_STORAGE_KEY || storageEvent.newValue) {
-      return;
-    }
+  endedSessionListenerAttached = true;
+  subscribeToSessionEnded(() => {
     if (!appState.authToken) {
       return;
     }
@@ -115,10 +112,10 @@ function listenForLiveCartChanges(appState) {
  *
  * @param {object} appState - Shell state for this tab.
  * @returns {void}
- * @sideEffects Attaches the storage and live cart listeners once.
+ * @sideEffects Attaches the session-ended and live cart listeners once.
  */
 function startCartTabSync(appState) {
-  listenForLoggedOutStorage(appState);
+  listenForEndedSession(appState);
   listenForLiveCartChanges(appState);
 }
 
@@ -200,8 +197,8 @@ function clearLocalCart(appState) {
  *
  * @param {object} appState - Shell state for the user who is signing out.
  * @returns {void}
- * @sideEffects Does not delete the saved cart row. Other tabs sign out from the storage event
- *   fired when the auth token is removed.
+ * @sideEffects Does not delete the saved cart row. Other tabs sign out from the session/ended
+ *   push the server sends after announceLogout.
  */
 function endCartSession(appState) {
   forgetAppliedCartVersion();

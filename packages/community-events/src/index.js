@@ -7,10 +7,12 @@ export {
   COMMUNITY_LIKES_TOPIC,
   COMMUNITY_LIKES_WATCHING_EVENT,
   COMMUNITY_POST_LIKED_EVENT,
+  COMMUNITY_POST_OPENED_EVENT,
   COMMUNITY_POST_SUBMITTED_EVENT,
   COMMUNITY_TOPIC,
   isValidAuthorSelectedRequest,
   isValidPostLikedRequest,
+  isValidPostOpenedRequest,
   isValidPostSubmittedRequest,
 } from "./communityEventsContracts.js";
 export { createCommunityEvents } from "./createCommunityEvents.js";

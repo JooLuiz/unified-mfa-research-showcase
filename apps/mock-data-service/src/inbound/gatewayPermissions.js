@@ -29,7 +29,7 @@ const CLIENT_PUBLISH_PERMISSIONS = Object.freeze([
     events: ["watching", "mark-read", "mark-all-read"],
     audience: USER_AUDIENCE,
   },
-  { topic: "session", events: ["watching"], audience: USER_AUDIENCE },
+  { topic: "session", events: ["watching", "logged-out"], audience: USER_AUDIENCE },
   { topic: "exports", events: ["requested"], audience: USER_AUDIENCE },
   { topic: "admin", events: ["watching"], audience: ADMIN_AUDIENCE },
 ]);

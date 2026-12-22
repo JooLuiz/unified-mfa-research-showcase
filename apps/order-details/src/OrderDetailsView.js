@@ -38,8 +38,8 @@ function orderLoadFailureMessage(loadError) {
 /**
  * Order details component.
  * Props: order (object, optional pre-loaded order), apiBaseUrl (string), actor ("customer" or "admin"),
- *   transport (object with request, the host shell event interface that carries the session),
- *   onStatusRejected (function, called for either actor's rejected status write).
+ *   transport (object with request and publish, the host shell event interface that carries the
+ *   session; a rejected status write raises a toast on it).
  * Renders: loading, missing-id, forbidden, not-found, generic error, or the full order details section.
  */
 const OrderDetailsComponent = {
@@ -58,10 +58,6 @@ const OrderDetailsComponent = {
     },
     transport: {
       type: Object,
-      default: null,
-    },
-    onStatusRejected: {
-      type: Function,
       default: null,
     },
   },

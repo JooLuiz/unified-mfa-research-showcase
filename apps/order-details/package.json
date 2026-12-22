@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "vue": "^3.5.13",
+    "@shared/notifications": "*",
     "@shared/order-status-events": "*"
   },
   "devDependencies": {

@@ -72,7 +72,7 @@ function isProtectedRoute(pathName) {
  *
  * @param {string} redirectPath - Relative path including optional query string.
  * @returns {void}
- * @sideEffects Writes sessionStorage immediately; defers navigation.post-login-redirect-changed publish.
+ * @sideEffects Stores the path in memory immediately; defers navigation.post-login-redirect-changed publish.
  */
 function rememberPostLoginRedirect(redirectPath) {
   if (!redirectPath) {
@@ -88,7 +88,7 @@ function rememberPostLoginRedirect(redirectPath) {
  * Reads and clears the remembered post-login redirect path.
  *
  * @returns {string | null | undefined} Cached redirect path when present.
- * @sideEffects Clears sessionStorage immediately; defers navigation.post-login-redirect-changed publish with null.
+ * @sideEffects Clears the in-memory path immediately; defers navigation.post-login-redirect-changed publish with null.
  */
 function consumePostLoginRedirect() {
   const redirectPath = takePostLoginRedirect();

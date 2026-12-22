@@ -4,12 +4,16 @@ import {
   subscribeToNotificationInbox,
   markNotificationRead,
 } from "@shared/notification-inbox-events";
+import { createPageEvents } from "@shared/server-events";
+import { createShellEvents } from "@shared/shell-events";
 import { NotificationItemRow } from "./NotificationItemRow";
 import { selectBellNotifications } from "./selectBellNotifications";
 
 const BELL_DROPDOWN_MAX_ROWS = 5;
 
-export function NotificationBellView({ navigate }) {
+const { publishPathRequested } = createShellEvents(createPageEvents());
+
+export function NotificationBellView() {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const containerRef = useRef(null);
@@ -56,16 +60,14 @@ export function NotificationBellView({ navigate }) {
   const handleOpenLink = (notification) => {
     void markNotificationRead(notification.id);
     setIsOpen(false);
-    if (notification.link && typeof navigate === "function") {
-      navigate(notification.link);
+    if (notification.link) {
+      publishPathRequested(notification.link);
     }
   };
 
   const handleSeeAll = () => {
     setIsOpen(false);
-    if (typeof navigate === "function") {
-      navigate("/notifications");
-    }
+    publishPathRequested("/notifications");
   };
 
   return (

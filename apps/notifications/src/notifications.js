@@ -7,13 +7,14 @@ import "./styles.css";
 /**
  * Mounts the notification bell dropdown into a DOM container element.
  *
+ * Opening a link or "See all" publishes navigation:path-requested; the shell navigates.
+ *
  * @param {HTMLElement} containerElement
- * @param {{ navigate: (path: string) => void }} props
  * @returns {() => void} Cleanup function
  */
-export function mountNotificationBell(containerElement, props) {
+export function mountNotificationBell(containerElement) {
   const root = createRoot(containerElement);
-  root.render(<NotificationBellView navigate={props?.navigate} />);
+  root.render(<NotificationBellView />);
 
   return () => {
     root.unmount();
@@ -23,13 +24,14 @@ export function mountNotificationBell(containerElement, props) {
 /**
  * Mounts the notifications full page into a DOM container element.
  *
+ * Opening a link publishes navigation:path-requested; the shell navigates.
+ *
  * @param {HTMLElement} containerElement
- * @param {{ navigate: (path: string) => void }} props
  * @returns {() => void} Cleanup function
  */
-export function mountNotificationsPage(containerElement, props) {
+export function mountNotificationsPage(containerElement) {
   const root = createRoot(containerElement);
-  root.render(<NotificationsPageView navigate={props?.navigate} />);
+  root.render(<NotificationsPageView />);
 
   return () => {
     root.unmount();

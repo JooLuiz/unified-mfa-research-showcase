@@ -53,9 +53,23 @@ function subscribeToSessionRevoked(listener) {
   return sessionStreamSession.subscribe(listener);
 }
 
+/**
+ * Subscribes a listener to session.ended: another tab with this tab's token logged out.
+ *
+ * Delivered while the tab's session stream is started.
+ *
+ * @param {() => void} listener - Called once per session.ended push.
+ * @returns {() => void} Unsubscribe function.
+ * @sideEffects Registers the listener on this tab's session.
+ */
+function subscribeToSessionEnded(listener) {
+  return sessionStreamSession.subscribeToEnded(listener);
+}
+
 export {
   startSessionStream,
   stopSessionStream,
   markLocalSignOut,
   subscribeToSessionRevoked,
+  subscribeToSessionEnded,
 };

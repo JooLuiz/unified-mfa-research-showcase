@@ -5,7 +5,8 @@
  * Not in this file: Rendering (src/OrderDetailsView.js), formatting (src/order-details-utils.js), or
  *   the session token (the host transport sends it).
  * Key dependencies: the host transport prop; @shared/order-status-events for the order read,
- *   status writes, and the live stream.
+ *   status writes, and the live stream; @shared/notifications for the rejected-status toast,
+ *   raised on the host transport.
  * See also: src/OrderDetailsView.js.
  */
 
@@ -17,6 +18,7 @@ import {
   subscribeToAdminOrderStatusChanged,
   subscribeToOrderStatusChanged,
 } from "@shared/order-status-events";
+import { createNotificationAdapter } from "@shared/notifications";
 
 const ORDER_DETAILS_ROUTE_PREFIX = "/order-details/";
 
@@ -41,7 +43,7 @@ function readOrderIdFromPathname() {
 /**
  * Loads the order from props or the host transport and exposes the request state.
  *
- * @param {{ order: object | null, actor?: string, transport?: { request: Function, subscribe: Function }, onStatusRejected?: (statusResult: { ok: false, code: string }) => void }} props - Component props. transport is the host shell event interface and carries the session. onStatusRejected fires for any actor whose status write is rejected.
+ * @param {{ order: object | null, actor?: string, transport?: { request: Function, subscribe: Function, publish?: Function } }} props - Component props. transport is the host shell event interface and carries the session. A rejected status write, for either actor, raises an error toast on it.
  * @returns {{ orderData: import("vue").Ref<object | null>, isLoading: import("vue").Ref<boolean>, loadError: import("vue").Ref<{ code: string } | null>, isMissingOrderId: import("vue").Ref<boolean>, actor: string, applyStatusAction: (nextStatus: string) => Promise<void> }} Reactive order state and the status action.
  * @sideEffects Sends the order read on mount and prop changes. Subscribes to the shared order-status stream for this actor.
  */
@@ -73,8 +75,12 @@ function useOrderDetails(props) {
     }
     console.warn("applyStatusAction - rejected");
     console.warn(statusResult);
-    if (typeof props.onStatusRejected === "function") {
-      props.onStatusRejected(statusResult);
+    if (typeof props.transport?.publish === "function") {
+      createNotificationAdapter(props.transport).notify({
+        type: "error",
+        title: "Status change rejected",
+        message: "That status change is not allowed.",
+      });
     }
   };
 

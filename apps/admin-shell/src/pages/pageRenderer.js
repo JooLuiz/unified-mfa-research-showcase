@@ -70,11 +70,10 @@ const PAGE_RENDERERS = {
       apiBaseUrl: MOCK_API_BASE_URL,
       authToken: context.appState.authToken,
       currentUserId: context.appState.currentUser?.id,
-      navigate,
       canLike: false,
     }),
   notifications: (context) =>
-    mountOptionalRemote(context.modules.mountNotificationsPage, context, { navigate }),
+    mountOptionalRemote(context.modules.mountNotificationsPage, context, {}),
   posts: ({ appState, pageMount, cleanups }) => renderPostsPage(appState, pageMount, cleanups),
   account: ({ appState, pageMount, cleanups }) => renderAccountPage(appState, pageMount, cleanups),
   notFound: renderNotFoundPage,

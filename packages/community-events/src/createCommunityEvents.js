@@ -16,10 +16,12 @@ import {
   COMMUNITY_LIKES_TOPIC,
   COMMUNITY_LIKES_WATCHING_EVENT,
   COMMUNITY_POST_LIKED_EVENT,
+  COMMUNITY_POST_OPENED_EVENT,
   COMMUNITY_POST_SUBMITTED_EVENT,
   COMMUNITY_TOPIC,
   isValidAuthorSelectedRequest,
   isValidPostLikedRequest,
+  isValidPostOpenedRequest,
   isValidPostSubmittedRequest,
 } from "./communityEventsContracts.js";
 
@@ -85,6 +87,21 @@ function createCommunityEvents(transport) {
   }
 
   /**
+   * Publishes that a post card was opened in the feed remote. The shell owns the route.
+   *
+   * @param {string} postId - Opened post id.
+   * @returns {void}
+   * @sideEffects Publishes a local community.post-opened message.
+   */
+  function publishPostOpened(postId) {
+    if (typeof postId !== "string" || postId.trim() === "") {
+      return;
+    }
+
+    publishLocalEvent(COMMUNITY_TOPIC, COMMUNITY_POST_OPENED_EVENT, { postId });
+  }
+
+  /**
    * Publishes that an author was selected in the feed remote.
    *
    * @param {object} author - Author object from the post payload.
@@ -136,6 +153,7 @@ function createCommunityEvents(transport) {
    * @param {{
    *   onPostLiked?: (payload: { postId: string }) => void,
    *   onAuthorSelected?: (payload: { author: object }) => void,
+   *   onPostOpened?: (payload: { postId: string }) => void,
    *   onPostSubmitted?: (payload: { content: string, imageUrl: string }) => void,
    * }} handlers - Host orchestration handlers.
    * @returns {void}
@@ -168,6 +186,14 @@ function createCommunityEvents(transport) {
       );
     }
 
+    if (typeof handlers.onPostOpened === "function") {
+      transport.subscribe(COMMUNITY_TOPIC, COMMUNITY_POST_OPENED_EVENT, (message) => {
+        if (isValidPostOpenedRequest(message.payload)) {
+          handlers.onPostOpened(message.payload);
+        }
+      });
+    }
+
     if (typeof handlers.onPostSubmitted === "function") {
       subscribeToPostSubmitted((payload) => {
         if (isValidPostSubmittedRequest(payload)) {
@@ -190,6 +216,7 @@ function createCommunityEvents(transport) {
     publishPostLiked,
     publishPostLikesWatching,
     publishAuthorSelected,
+    publishPostOpened,
     publishPostSubmitted,
     subscribeToPostSubmitted,
     ensureCommunityIntentListeners,

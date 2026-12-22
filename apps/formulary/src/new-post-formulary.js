@@ -1,8 +1,9 @@
 /**
  * Mounts the new-post formulary iframe and applies host bridge messages.
  * Role: Builds the post iframe URL with a mesh channel and resizes it from iframe bridge events.
+ *   A submitted post is published as community:post-submitted on the shell transport.
  * Not in this file: The child form page or post persistence.
- * Key dependencies: @shared/iframe-bridge.
+ * Key dependencies: @shared/iframe-bridge; @shared/community-events.
  * See also: src/faq-formulary.js.
  */
 
@@ -12,6 +13,7 @@ import {
   createIframeBridge,
   createIframeChannel,
 } from "@shared/iframe-bridge";
+import { createCommunityEvents } from "@shared/community-events";
 
 const NEW_POST_FORMULARY_HTML_PATH = "faq-formulary.html";
 const NEW_POST_FRAME_ID = "new-post-formulary";
@@ -62,10 +64,11 @@ function applyNewPostIframeHeight(payload) {
  * Mounts the new-post iframe and listens for resize and submit messages on the given transport.
  *
  * @param {HTMLElement} containerElement - Host element that receives the iframe.
- * @param {{ userName?: string, userEmail?: string, authorId?: string, onFormSubmitted?: (payload: object) => void }} props - Prefill values and the submit callback.
+ * @param {{ userName?: string, userEmail?: string, authorId?: string }} props - Prefill values.
  * @param {{ publish: Function, subscribe: Function }} transport - Shell mesh client.
  * @returns {() => void} Removes the listeners and clears the container.
- * @sideEffects Writes iframe markup, registers one iframe channel, and subscribes to iframe bridge events.
+ * @sideEffects Writes iframe markup, registers one iframe channel, subscribes to iframe bridge events,
+ *   and publishes community:post-submitted when the form submits.
  */
 export function mountNewPostFormulary(containerElement, props = {}, transport) {
   const channelId = createIframeChannel();
@@ -88,6 +91,7 @@ export function mountNewPostFormulary(containerElement, props = {}, transport) {
   }
 
   const iframeBridge = createIframeBridge(transport);
+  const { publishPostSubmitted } = createCommunityEvents(transport);
   iframeBridge.registerIframeChannel({ channelId, frameId: NEW_POST_FRAME_ID });
   const unsubscribeFromChannel = iframeBridge.subscribeToIframeChannel({
     channelId,
@@ -100,8 +104,8 @@ export function mountNewPostFormulary(containerElement, props = {}, transport) {
         });
         return;
       }
-      if (event === POST_SUBMITTED_EVENT && props.onFormSubmitted) {
-        props.onFormSubmitted(payload);
+      if (event === POST_SUBMITTED_EVENT) {
+        publishPostSubmitted(payload);
       }
     },
   });
@@ -112,9 +116,7 @@ export function mountNewPostFormulary(containerElement, props = {}, transport) {
   const unsubscribeFromSubmit = iframeBridge.subscribeToIframeEvent(
     POST_SUBMITTED_EVENT,
     (payload) => {
-      if (props.onFormSubmitted) {
-        props.onFormSubmitted(payload);
-      }
+      publishPostSubmitted(payload);
     },
   );
 

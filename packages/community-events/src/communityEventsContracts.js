@@ -10,6 +10,7 @@ const COMMUNITY_TOPIC = "community";
 const COMMUNITY_POST_LIKED_EVENT = "post-liked";
 const COMMUNITY_AUTHOR_SELECTED_EVENT = "author-selected";
 const COMMUNITY_POST_SUBMITTED_EVENT = "post-submitted";
+const COMMUNITY_POST_OPENED_EVENT = "post-opened";
 
 // Distributed gateway topic for live like counts, unlike COMMUNITY_TOPIC above which never
 // leaves the browser tab. A post card publishes COMMUNITY_LIKES_WATCHING_EVENT directly (the
@@ -26,6 +27,7 @@ const COMMUNITY_LIKES_CHANGED_EVENT = "changed";
 
 /**
  * @typedef {{ postId: string }} PostLikedRequest
+ * @typedef {{ postId: string }} PostOpenedRequest
  * @typedef {{ author: object }} AuthorSelectedRequest
  * @typedef {{ content: string, imageUrl: string }} PostSubmittedRequest
  */
@@ -46,6 +48,16 @@ function isValidPostLikedRequest(value) {
   }
 
   return typeof value.postId === "string" && value.postId.trim() !== "";
+}
+
+/**
+ * Checks whether a value can request opening a post.
+ *
+ * @param {unknown} value - Candidate open payload.
+ * @returns {value is PostOpenedRequest} Whether the payload has a non-empty post id.
+ */
+function isValidPostOpenedRequest(value) {
+  return isValidPostLikedRequest(value);
 }
 
 /**
@@ -85,9 +97,11 @@ export {
   COMMUNITY_LIKES_TOPIC,
   COMMUNITY_LIKES_WATCHING_EVENT,
   COMMUNITY_POST_LIKED_EVENT,
+  COMMUNITY_POST_OPENED_EVENT,
   COMMUNITY_POST_SUBMITTED_EVENT,
   COMMUNITY_TOPIC,
   isValidAuthorSelectedRequest,
   isValidPostLikedRequest,
+  isValidPostOpenedRequest,
   isValidPostSubmittedRequest,
 };

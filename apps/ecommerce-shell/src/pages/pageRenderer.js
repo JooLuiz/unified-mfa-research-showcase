@@ -33,7 +33,7 @@ function renderNotificationsPage({ pageMount, modules, cleanups }) {
   if (!modules.mountNotificationsPage) {
     return;
   }
-  const cleanupNotifications = modules.mountNotificationsPage(pageMount, { navigate });
+  const cleanupNotifications = modules.mountNotificationsPage(pageMount);
   if (typeof cleanupNotifications === "function") {
     cleanups.push(cleanupNotifications);
   }
