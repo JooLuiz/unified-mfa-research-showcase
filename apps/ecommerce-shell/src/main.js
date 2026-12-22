@@ -89,10 +89,6 @@ const pageRenderer = createPageRenderer({
   marker: renderedSession,
 });
 
-function setGlobalCartVariable() {
-  window.__APP_SHELL_CART__ = appState.cartItems;
-}
-
 // The shared handlers own the stock checks, the toasts, and the empty-cart re-render.
 const catalogIntentHandlers = createCatalogIntentHandlers(appState);
 
@@ -112,7 +108,6 @@ async function mergeGuestCartAfterLogin() {
 
 const shellEventHandlers = {
   onCartChanged: () => {
-    setGlobalCartVariable();
     updateHeaderState(appState, pageRenderer.getHeaderElement());
   },
   onRenderRequested: () => {
@@ -245,7 +240,6 @@ async function bootstrap() {
     await hydrateSavedCart(appState);
     void refreshCurrentUserFromApi(appState);
   }
-  setGlobalCartVariable();
   await pageRenderer.render();
 }
 
