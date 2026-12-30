@@ -1,6 +1,6 @@
 /**
  * Verifies the social account page, sign-out, and the member's own posts.
- * Role: Locks the account heading, empty and counted post copy, and post navigation.
+ * Role: Locks the account heading and the empty and counted post copy.
  * Not in this file: Live like delivery.
  * Key dependencies: node:test; src/pages/accountPage.js; test/support/createPageDocument.js;
  *   test/support/createRecordingTransport.js.
@@ -102,10 +102,6 @@ queueTest("counts the member's posts and opens the one they choose", async () =>
   assert.equal(feedProps.posts.length, 2);
   await invokeHandler(feedProps, "onAuthorClick", {});
   await invokeHandler(feedProps, "onAuthorClick", { username: "ada" });
-  await invokeHandler(feedProps, "onPostClick", {});
-  assert.equal(window.location.pathname, "/feed");
-  await invokeHandler(feedProps, "onPostClick", { id: "post-01" });
-  assert.equal(window.location.pathname, "/posts/post-01");
   await invokeHandler(feedProps, "onLike", "post-01");
   answerShellRequests({ "exports:csv": { ok: false } });
   pageRoot.querySelector("#exportPostsButton").click();

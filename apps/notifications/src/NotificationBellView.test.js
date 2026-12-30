@@ -1,7 +1,8 @@
 /**
  * Verifies the bell shows inbox rows and turns clicks into navigation.
- * Role: Locks the dropdown text and click outcomes shared by both comparison branches.
- * Not in this file: How the inbox list is delivered.
+ * Role: Locks the dropdown text and click outcomes shared by every comparison branch.
+ * Not in this file: How the inbox list is delivered, or where "See all" and a linked row go (each branch routes
+ *   them differently; e2e IR-NOTIFY-02 covers the outcome).
  * Key dependencies: node:test; src/NotificationBellView.js; @shared/notification-inbox-events.
  * See also: src/NotificationBellView.js.
  */
@@ -48,14 +49,13 @@ const welcomeNotification = {
 /**
  * Mounts the bell into a fresh document.
  *
- * @param {(path: string) => void} [navigate] - Shell navigation, when the host provides it.
  * @returns {{ root: object, unmount: () => void }} Mounted bell.
  */
-function mountBell(navigate) {
+function mountBell() {
   const { root } = installDomDocument();
   const reactRoot = createRoot(root);
   act(() => {
-    reactRoot.render(createElement(NotificationBellView, { navigate }));
+    reactRoot.render(createElement(NotificationBellView));
   });
   return {
     root,
@@ -86,11 +86,8 @@ async function clickButton(root, label) {
   });
 }
 
-test("the closed bell opens, a click outside closes it, and See all asks for the inbox", async () => {
-  const visited = [];
-  const mounted = mountBell((path) => {
-    visited.push(path);
-  });
+test("the closed bell opens, a click outside closes it, and See all closes it", async () => {
+  const mounted = mountBell();
 
   try {
     await clickButton(mounted.root, "Notifications");
@@ -103,28 +100,24 @@ test("the closed bell opens, a click outside closes it, and See all asks for the
 
     await clickButton(mounted.root, "Notifications");
     await clickButton(mounted.root, "See all");
-    assert.deepEqual(visited, ["/notifications"]);
     assert.equal(mounted.root.textContent.includes("See all"), false);
   } finally {
     mounted.unmount();
   }
 });
 
-test("opening a linked row navigates, and a row without a link only closes the bell", async () => {
+test("opening a linked row or a row without a link closes the bell", async () => {
   const transport = createRecordingTransport({
     requestReplies: [
       { ok: true, items: [shippedNotification, welcomeNotification] },
       { ok: true, notification: { ...welcomeNotification, read: true } },
     ],
   });
-  const visited = [];
   let mounted;
 
   try {
     await startNotificationInboxLiveEvents(transport, { shell: "ecommerce" });
-    mounted = mountBell((path) => {
-      visited.push(path);
-    });
+    mounted = mountBell();
 
     await clickButton(mounted.root, "Notifications");
     assert.match(mounted.root.textContent, /2 unread/);
@@ -146,7 +139,6 @@ test("opening a linked row navigates, and a row without a link only closes the b
     await act(async () => {
       shippedRow.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    assert.deepEqual(visited, ["/orders/order-01"]);
     assert.equal(mounted.root.textContent.includes("See all"), false);
 
     await clickButton(mounted.root, "Notifications");
@@ -157,7 +149,7 @@ test("opening a linked row navigates, and a row without a link only closes the b
     await act(async () => {
       welcomeRow.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    assert.deepEqual(visited, ["/orders/order-01"]);
+    assert.equal(mounted.root.textContent.includes("See all"), false);
   } finally {
     mounted?.unmount();
     stopNotificationInboxLiveEvents();
