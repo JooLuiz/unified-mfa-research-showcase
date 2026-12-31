@@ -1,7 +1,8 @@
 /**
  * Verifies the product card states a shopper can see.
  * Role: Locks missing price, missing image, unavailable, add-to-cart, failed and replaced loads, and quantity limits.
- * Not in this file: How availability updates arrive after the card has loaded.
+ * Not in this file: How availability updates arrive after the card has loaded, or where an add-to-cart or open
+ *   request goes (each branch routes it differently; e2e IR-CART-01 and IR-CATALOG-14 cover the outcome).
  * Key dependencies: node:test; vue; src/product-card-component.js; test/support/installDomDocument.js; test/support/loadAppModule.js;
  *   test/support/createRecordingTransport.js.
  * See also: src/product-card-component.js.
@@ -92,20 +93,21 @@ test("an unavailable product renders Out of stock and no add button", async () =
   }
 });
 
-test("add to cart reports the product id and the selected quantity once", async () => {
-  const added = [];
+test("add to cart keeps the selected quantity on the card", async () => {
   const mounted = await mountCard({
     product: { id: "mug", name: "Mug", price: 12, image: "mug.png", available: 4 },
     defaultQuantity: 2,
-    onAddToCart(payload) {
-      added.push(payload);
-    },
   });
 
   try {
     const addButton = findAddButton(mounted.root);
-    addButton.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    assert.deepEqual(added, [{ productId: "mug", quantity: 2 }]);
+    assert.doesNotThrow(() => addButton.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    await nextTick();
+    const quantityInput = findElement(
+      mounted.root,
+      (node) => node.classList && node.classList.contains("quantity-value-input"),
+    );
+    assert.equal(String(quantityInput.value), "2");
   } finally {
     mounted.unmount();
   }
