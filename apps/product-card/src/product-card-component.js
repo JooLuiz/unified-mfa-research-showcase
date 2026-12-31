@@ -62,8 +62,6 @@ export const ProductCardComponent = {
       type: String,
       default: "default",
     },
-    onProductClick: Function,
-    onAddToCart: Function,
   },
   setup(props) {
     const quantityValue = ref(normalizeQuantity(props.defaultQuantity));
@@ -120,10 +118,6 @@ export const ProductCardComponent = {
       if (!currentProduct) {
         return;
       }
-      if (typeof props.onProductClick === "function") {
-        props.onProductClick(currentProduct.id);
-        return;
-      }
       publishProductOpenRequested(currentProduct.id);
     };
 
@@ -133,10 +127,6 @@ export const ProductCardComponent = {
         return;
       }
       if (props.actionIntent === "open-product") {
-        if (typeof props.onProductClick === "function") {
-          props.onProductClick(currentProduct.id);
-          return;
-        }
         publishProductOpenRequested(currentProduct.id);
         return;
       }
@@ -144,10 +134,6 @@ export const ProductCardComponent = {
         productId: currentProduct.id,
         quantity: props.hideQuantity ? 1 : quantityValue.value,
       };
-      if (typeof props.onAddToCart === "function") {
-        props.onAddToCart(cartItem);
-        return;
-      }
       publishCartItemAddRequested(cartItem);
     };
 

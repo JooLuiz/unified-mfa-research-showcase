@@ -12,7 +12,6 @@ import "../../../../test/support/installBrowserGlobals.js";
 import {
   createRemoteRecorder,
   installPageDocument,
-  invokeHandler,
   latestRemoteCall,
   resetLocation,
 } from "../../../../test/support/createPageDocument.js";
@@ -33,7 +32,6 @@ test("mounts the product list with the shopper's current filters", async () => {
   assert.equal(pageRoot.querySelector("#plpMount").id, "plpMount");
   assert.equal(listProps.initialFilters.searchQuery, "mug");
   assert.equal(listProps.initialSort, "price");
-  await invokeHandler(listProps, "onAddToCart", { productId: "sku-01", quantity: 1 });
 });
 
 test("mounts product details and similar products", async () => {
@@ -53,5 +51,4 @@ test("mounts product details and similar products", async () => {
   const showcaseProps = latestRemoteCall(remotes, "showcase").props;
   assert.equal(showcaseProps.title, "Similar");
   assert.deepEqual(showcaseProps.productIds, ["sku-02"]);
-  await invokeHandler(showcaseProps, "onAddToCart", { productId: "sku-02", quantity: 1 });
 });

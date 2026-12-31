@@ -1,7 +1,8 @@
 /**
  * Verifies the inbox page lists rows and opens a linked notification.
- * Role: Locks the page text and click outcomes shared by both comparison branches.
- * Not in this file: How the inbox list is delivered.
+ * Role: Locks the page text and click outcomes shared by every comparison branch.
+ * Not in this file: How the inbox list is delivered, or where a linked row goes (each branch routes it
+ *   differently; e2e IR-NOTIFY-02 covers the outcome).
  * Key dependencies: node:test; src/NotificationsPageView.js; @shared/notification-inbox-events.
  * See also: src/NotificationsPageView.js.
  */
@@ -48,14 +49,13 @@ const welcomeNotification = {
 /**
  * Mounts the inbox page into a fresh document.
  *
- * @param {(path: string) => void} [navigate] - Shell navigation, when the host provides it.
  * @returns {{ root: object, unmount: () => void }} Mounted page.
  */
-function mountPage(navigate) {
+function mountPage() {
   const { root } = installDomDocument();
   const reactRoot = createRoot(root);
   act(() => {
-    reactRoot.render(createElement(NotificationsPageView, { navigate }));
+    reactRoot.render(createElement(NotificationsPageView));
   });
   return {
     root,
@@ -82,7 +82,7 @@ test("an empty inbox shows the empty copy and disables mark-all", () => {
   }
 });
 
-test("opening a linked row navigates, and a row without a link stays on the page", async () => {
+test("mark-all disables itself after use, and opening a row keeps the inbox on the page", async () => {
   const readItems = [
     { ...shippedNotification, read: true },
     welcomeNotification,
@@ -94,14 +94,11 @@ test("opening a linked row navigates, and a row without a link stays on the page
     ],
     requestReply: { ok: true, items: readItems },
   });
-  const visited = [];
   let mounted;
 
   try {
     await startNotificationInboxLiveEvents(transport, { shell: "ecommerce" });
-    mounted = mountPage((path) => {
-      visited.push(path);
-    });
+    mounted = mountPage();
 
     assert.match(mounted.root.textContent, /Order shipped/);
     const markReadButton = findElement(
@@ -134,7 +131,6 @@ test("opening a linked row navigates, and a row without a link stays on the page
     await act(async () => {
       shippedRow.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    assert.deepEqual(visited, ["/orders/order-01"]);
 
     const welcomeRow = findElement(
       mounted.root,
@@ -143,7 +139,7 @@ test("opening a linked row navigates, and a row without a link stays on the page
     await act(async () => {
       welcomeRow.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    assert.deepEqual(visited, ["/orders/order-01"]);
+    assert.match(mounted.root.textContent, /Welcome/);
   } finally {
     mounted?.unmount();
     stopNotificationInboxLiveEvents();

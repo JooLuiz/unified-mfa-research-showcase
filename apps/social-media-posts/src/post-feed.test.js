@@ -1,7 +1,8 @@
 /**
- * Verifies the post feed empty message and the card a shopper opens.
- * Role: Locks the empty copy and the one post click shared by both comparison branches.
- * Not in this file: Like writes and live like delivery.
+ * Verifies the post feed empty message, title, and layout.
+ * Role: Locks the empty copy and the titles shared by every comparison branch.
+ * Not in this file: Like writes and live like delivery, or where a post click goes (each branch routes it
+ *   differently; e2e IR-SOCIAL-02 and IR-SOCIAL-12 cover the outcome).
  * Key dependencies: node:test; src/post-feed.js; test/support/installDomDocument.js.
  * See also: src/post-feed.js; src/post-card.test.js.
  */
@@ -64,32 +65,6 @@ test("an empty feed shows a custom empty message", () => {
   try {
     assert.match(mounted.root.textContent, /The community is quiet\./);
     assert.equal(mounted.root.textContent.includes("No posts available right now."), false);
-  } finally {
-    mounted.unmount();
-  }
-});
-
-test("clicking a post calls the open handler once with that post", () => {
-  const openedPostIds = [];
-  const post = {
-    id: "post-01",
-    content: "Hello",
-    likes: 2,
-    author: { id: "author-01", fullName: "Ada" },
-  };
-  const mounted = mountFeed({
-    posts: [post],
-    onPostClick(clickedPost) {
-      openedPostIds.push(clickedPost.id);
-    },
-  });
-
-  try {
-    const article = findElement(mounted.root, (node) => node.nodeName === "ARTICLE");
-    act(() => {
-      article.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    assert.deepEqual(openedPostIds, ["post-01"]);
   } finally {
     mounted.unmount();
   }

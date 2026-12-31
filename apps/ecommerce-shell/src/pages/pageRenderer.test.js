@@ -141,8 +141,8 @@ test("the notifications page mounts its remote when it loaded, and stays empty o
     pageMount,
     cleanups,
     modules: {
-      mountNotificationsPage: (element, props) => {
-        mounted.push(typeof props.navigate);
+      mountNotificationsPage: (element) => {
+        mounted.push(element);
         return () => {};
       },
     },
@@ -153,6 +153,6 @@ test("the notifications page mounts its remote when it loaded, and stays empty o
     cleanups,
     modules: { mountNotificationsPage: () => undefined },
   });
-  assert.deepEqual(mounted, ["function"]);
+  assert.deepEqual(mounted, [pageMount]);
   assert.equal(cleanups.length, 1);
 });

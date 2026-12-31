@@ -31,7 +31,7 @@ async function openPromotion(page, title) {
     .locator("section.banner-card")
     .filter({ hasText: title });
   await bannerCard.getByRole("button", { name: "View Promotion" }).click();
-  await expect(page).toHaveURL(/\/products$/);
+  await expect(page).toHaveURL(/\/products(\?.*)?$/);
 }
 
 test.beforeEach(() => {
