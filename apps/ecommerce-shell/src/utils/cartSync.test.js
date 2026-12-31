@@ -1,8 +1,9 @@
 /**
  * Verifies saved-cart reads and the cart left after the session ends.
- * Role: Locks the cart read, guest merge, live cart, other-tab logout, and local clear outcomes
+ * Role: Locks the cart read, guest merge, live cart, and local clear outcomes
  *   shared by every comparison branch.
- * Not in this file: A guest stock session id.
+ * Not in this file: A guest stock session id, or a logout in another tab (each branch delivers it differently;
+ *   e2e IR-CART-07 covers the outcome).
  * Key dependencies: node:test; src/utils/cartSync.js; test/support/createRecordingTransport.js; test/support/installBrowserGlobals.js.
  * See also: src/utils/cartSync.js; src/commands/cartCommands.js.
  */
@@ -35,7 +36,6 @@ const {
   startCartTabSync,
 } = await import("./cartSync.js");
 const { startCartLiveEvents } = await import("../events/cartLiveEvents.js");
-const { AUTH_TOKEN_STORAGE_KEY } = await import("./constants.js");
 
 /**
  * Builds shell cart state.
@@ -140,7 +140,7 @@ test("saved carts and guest merges", async (parentTest) => {
     assert.equal(appState.appliedCoupon, null);
   });
 
-  await parentTest.test("a live cart applies only while signed in, and a logout in another tab signs this tab out", () => {
+  await parentTest.test("a live cart applies only while signed in", () => {
     const appState = createCartState([{ productId: "local", quantity: 1 }]);
     const transport = createRecordingTransport();
     startCartTabSync(appState);
@@ -162,15 +162,6 @@ test("saved carts and guest merges", async (parentTest) => {
     });
     assert.equal(appState.cartItems[0].productId, "remote");
     assert.equal(appState.cartItems[0].quantity, 2);
-
-    const storageEvent = new Event("storage");
-    storageEvent.key = AUTH_TOKEN_STORAGE_KEY;
-    storageEvent.newValue = null;
-    window.dispatchEvent(storageEvent);
-    assert.deepEqual(appState.cartItems, []);
-    assert.equal(appState.appliedCoupon, null);
-    assert.equal(appState.authToken, null);
-    assert.equal(appState.currentUser, null);
   });
 
   await parentTest.test("a saved cart does not replace the local cart while a save is in progress", async () => {

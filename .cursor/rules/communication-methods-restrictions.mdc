@@ -1,5 +1,5 @@
 ---
-description: Per-branch communication restrictions — no CustomEvent relays, postMessage, or event streams on mesh/* branches, plus no BroadcastChannel from v02 and no HTTP to mock-data-service on v03; minimal/main keeps only mount props, owner-scoped postMessage, HTTP, SSE, localStorage/storage, and URL
+description: Per-branch communication restrictions — no CustomEvent relays, postMessage, or event streams on mesh/* branches, plus no BroadcastChannel from v02, no HTTP to mock-data-service or window globals from v03, and no sessionStorage, storage event, intent callbacks, or non-auth localStorage on v04; minimal/main keeps only mount props, owner-scoped postMessage, HTTP, SSE, localStorage/storage, and URL
 alwaysApply: true
 ---
 
@@ -61,7 +61,8 @@ on. The `minimal/main` row stands alone.
 | `main` | None. Window events, `postMessage`, `EventSource`, and HTTP are used by design. |
 | `mesh/mesh-frontend-with-vanilla-gateway-version-01` | The sections above. |
 | `mesh/mesh-frontend-with-vanilla-gateway-version-02` | v01, plus no `BroadcastChannel`. |
-| `mesh/mesh-frontend-with-vanilla-gateway-version-03` | v02, plus no HTTP requests from client code to mock-data-service. |
+| `mesh/mesh-frontend-with-vanilla-gateway-version-03` | v02, plus no HTTP requests from client code to mock-data-service and no window globals. |
+| `mesh/mesh-frontend-with-vanilla-gateway-version-04` | v03, plus no `sessionStorage`, no `storage` event, no intent callbacks between a shell and a remote, and `localStorage` only for the auth record. |
 | `minimal/main` | Not in the mesh chain. Only the methods listed in [minimal/main](#minimalmain-minimal-communication). |
 
 ### v02: no BroadcastChannel
@@ -72,7 +73,7 @@ the server pushes to every tab of the user, and the native `storage` event cover
 Done: `apps/ecommerce-shell/src/utils/cartSync.js` no longer opens a `BroadcastChannel`. Other tabs follow the
 server `cart/live-changed` push and the native `storage` event.
 
-### v03: no HTTP to mock-data-service
+### v03: no HTTP to mock-data-service, no window globals
 
 Client code under `apps/` and `packages/` must not call `fetch`, `XMLHttpRequest`, or an HTTP library against
 mock-data-service. Commands, queries, and connection-ticket requests go through the shell transport
@@ -81,6 +82,25 @@ mock-data-service. Commands, queries, and connection-ticket requests go through 
 - `packages/server-events` must not fall back to `fetch` on v03.
 - mock-data-service's HTTP routes in `src/routes/` stay; `main` uses them.
 - Loading bundles, `remoteEntry.js`, and static assets is not a mock-data-service request.
+
+Source under `apps/` and `packages/` must not put shared state on `window` (`window.__*`). Done: the write-only
+`window.__APP_SHELL_CART__` is gone; checkout gets the cart through the `cartItems` mount prop.
+
+### v04: no sessionStorage, storage event, or intent callbacks
+
+Source under `apps/` and `packages/` on v04:
+
+- Must not use `sessionStorage`. The post-login redirect and the guest stock id live in module memory
+  (`src/notifications/sessionState.js`, `packages/stock-events/src/guestStockSession.js`).
+- Must not listen for the `storage` event. Cross-tab state comes from gateway pushes: a logout publishes
+  `session/logged-out`, and the server sends `session/ended` to the other connections that hold the same token
+  (`apps/mock-data-service/src/infrastructure/sessionEvents.js`).
+- No shell passes a function-valued intent callback to a remote. Mount props carry data (container, snapshots
+  such as `cartItems`, config such as `apiBaseUrl`, flags such as `cardsClickable`), the shell `transport` object,
+  and composition mounters (`mountSimilarProducts`, `mountProductCard`). Remote → shell intents go through
+  Event Mesh.
+- Uses `localStorage` only for the auth record (token and user). UI state such as the product-list filters lives
+  in the URL.
 
 ### minimal/main: minimal communication
 

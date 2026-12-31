@@ -1,7 +1,8 @@
 /**
  * Verifies the post card text and disabled like button a shopper can see.
- * Role: Locks author and date fallbacks, like counts, disabled likes, and author vs card clicks shared by both comparison branches.
- * Not in this file: The like write and live like delivery.
+ * Role: Locks author and date fallbacks, like counts, and disabled likes shared by every comparison branch.
+ * Not in this file: The like write and live like delivery, or where a card click goes (each branch routes it
+ *   differently; e2e IR-SOCIAL-02 and IR-SOCIAL-12 cover the outcome).
  * Key dependencies: node:test; src/post-card.js; test/support/installDomDocument.js.
  * See also: src/post-card.js; src/post-feed.test.js.
  */
@@ -155,40 +156,6 @@ test("a card with no date shows no date, and an invalid date shows the raw value
     assert.equal(findByClass(invalid.root, "post-card-date").textContent, "not-a-date");
   } finally {
     invalid.unmount();
-  }
-});
-
-test("clicking the author does not open the post, and clicking the card does", async () => {
-  const post = {
-    id: "post-07",
-    content: "Hello",
-    author: { id: "author-01", username: "ada", fullName: "Ada" },
-  };
-  const openedPosts = [];
-  const mounted = mountCard({
-    post,
-    onPostClick(clickedPost) {
-      openedPosts.push(clickedPost);
-    },
-    onAuthorClick() {},
-  });
-
-  try {
-    await act(async () => {
-      findByClass(mounted.root, "post-card-author-button").dispatchEvent(
-        new MouseEvent("click", { bubbles: true }),
-      );
-    });
-    assert.deepEqual(openedPosts, []);
-
-    await act(async () => {
-      findByClass(mounted.root, "post-card-content").dispatchEvent(
-        new MouseEvent("click", { bubbles: true }),
-      );
-    });
-    assert.deepEqual(openedPosts, [post]);
-  } finally {
-    mounted.unmount();
   }
 });
 

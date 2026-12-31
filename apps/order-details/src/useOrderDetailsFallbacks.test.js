@@ -2,7 +2,8 @@
  * Verifies order-details composable fallbacks: unreadable paths, no transport, failed and replaced
  *   loads, the admin actor, and status actions.
  * Role: Locks the order state a page renders from when inputs are missing or a read fails.
- * Not in this file: The happy-path load and customer status updates (see useOrderDetails.test.js).
+ * Not in this file: The happy-path load and customer status updates (see useOrderDetails.test.js), or how a
+ *   rejected status change reaches the user (each branch routes it differently; e2e IR-ADMIN-07 covers it).
  * Key dependencies: node:test; vue; src/useOrderDetails.js; @shared/order-status-events;
  *   test/support/createRecordingTransport.js; test/support/mountVueComponent.js.
  * See also: src/useOrderDetails.js.
@@ -127,7 +128,7 @@ test("an admin view hears admin status changes for the shown order", async () =>
   });
 });
 
-test("a status action needs a transport, applies an accepted change, and reports a rejection", async () => {
+test("a status action needs a transport, applies an accepted change, and keeps the order after a rejection", async () => {
   const order = { id: "order-01", status: "placed" };
   const transport = createRecordingTransport({
     requestReplies: [
@@ -136,13 +137,11 @@ test("a status action needs a transport, applies an accepted change, and reports
       { ok: false, code: "order-status-transition-invalid" },
     ],
   });
-  const rejections = [];
   await withPage("/", async () => {
     const detached = mountVueComposable(useOrderDetails, { order });
     const shopper = mountVueComposable(useOrderDetails, {
       order,
       transport,
-      onStatusRejected: (result) => rejections.push(result.code),
     });
     const quietShopper = mountVueComposable(useOrderDetails, { order, transport });
     try {
@@ -153,7 +152,7 @@ test("a status action needs a transport, applies an accepted change, and reports
       assert.equal(shopper.read().orderData.value.status, "cancellation-requested");
 
       await shopper.read().applyStatusAction("cancellation-requested");
-      assert.deepEqual(rejections, ["order-status-transition-invalid"]);
+      assert.equal(shopper.read().orderData.value.status, "cancellation-requested");
 
       await quietShopper.read().applyStatusAction("cancellation-requested");
       assert.equal(quietShopper.read().orderData.value.status, "placed");

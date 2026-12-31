@@ -19,9 +19,6 @@ const { installShellTransport, shellTransport: originalShellTransport } = await 
 const { STOCK_ISSUE_NOTIFICATION_MESSAGE } = await loadAppModule(
   new URL("../utils/cartActions.js", import.meta.url).href,
 );
-const { FILTER_STORAGE_KEY } = await loadAppModule(
-  new URL("../utils/constants.js", import.meta.url).href,
-);
 const { createCatalogIntentHandlers, productDetailsPath } = await loadAppModule(
   new URL("./catalogIntentHandlers.js", import.meta.url).href,
 );
@@ -75,12 +72,11 @@ test("opening a product goes to its details page with an encoded id", () => {
   assert.equal(productDetailsPath("cup"), "/product?productId=cup");
 });
 
-test("applied filters are kept in shell state and storage", () => {
+test("applied filters are kept in shell state", () => {
   const { appState, handlers } = createShopperHandlers();
   handlers.onFiltersApplyRequested({ searchQuery: "mug", categoryIds: ["kitchen"] });
   assert.equal(appState.plpFilters.searchQuery, "mug");
   assert.deepEqual(appState.plpFilters.categoryIds, ["kitchen"]);
-  assert.equal(JSON.parse(localStorage.getItem(FILTER_STORAGE_KEY)).searchQuery, "mug");
 });
 
 test("a promotion applies its filters, and a promotion without filters clears them", () => {
