@@ -2,7 +2,7 @@
  * Verifies the ecommerce login page redirects a signed-in shopper and mounts the form otherwise.
  * Role: Locks the login redirect and the login section a visitor sees.
  * Not in this file: Credential checks inside the login remote.
- * Key dependencies: node:test; src/pages/authenticationPages.js; test/support/createPageDocument.js;
+ * Key dependencies: node:test; src/pages/authenticationPages.js; src/utils/authActions.js; test/support/createPageDocument.js;
  *   test/support/createRecordingTransport.js.
  * See also: src/pages/authenticationPages.js.
  */
@@ -19,7 +19,6 @@ import {
 } from "../../../../test/support/createPageDocument.js";
 import { loadAppModule } from "../../../../test/support/loadAppModule.js";
 import { createRecordingTransport } from "../../../../test/support/createRecordingTransport.js";
-import { POST_LOGIN_REDIRECT_STORAGE_KEY } from "../utils/constants.js";
 
 const { createPageRoot } = await installPageDocument();
 const { installShellTransport, shellTransport: originalShellTransport } = await loadAppModule(
@@ -46,9 +45,12 @@ afterEach(() => {
 const { renderLoginPage } = await loadAppModule(
   new URL("./authenticationPages.js", import.meta.url).href,
 );
+const { rememberPostLoginRedirect } = await loadAppModule(
+  new URL("../utils/authActions.js", import.meta.url).href,
+);
 
 test("sends a signed-in shopper to the remembered path", async () => {
-  sessionStorage.setItem(POST_LOGIN_REDIRECT_STORAGE_KEY, "/checkout");
+  rememberPostLoginRedirect("/checkout");
   resetLocation("/login");
   await renderLoginPage(
     { authToken: "token-01", currentUser: { id: "user-01", username: "ada" } },

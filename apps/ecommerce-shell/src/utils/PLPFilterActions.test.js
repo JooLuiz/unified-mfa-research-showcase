@@ -1,7 +1,8 @@
 /**
- * Verifies how stored and promotional product-list filters are normalized.
- * Role: Locks the filter values the product list reads back from storage and from a promotion URL.
- * Not in this file: Product list rendering or filter change delivery.
+ * Verifies how product-list filters from the page URL are normalized.
+ * Role: Locks the filter values the product list reads back from a product-list URL.
+ * Not in this file: Product list rendering, filter change delivery, or where the shell keeps the last filters
+ *   between reloads (each branch keeps them differently; e2e IR-CATALOG-05 covers the outcome).
  * Key dependencies: node:test; src/utils/PLPFilterActions.js; test/support/installBrowserGlobals.js.
  * See also: src/utils/PLPFilterActions.js.
  */
@@ -11,45 +12,26 @@ import test from "node:test";
 import "../../../../test/support/installBrowserGlobals.js";
 import { loadAppModule } from "../../../../test/support/loadAppModule.js";
 
-const { FILTER_STORAGE_KEY } = await loadAppModule(new URL("./constants.js", import.meta.url).href);
-const { applyPlpFiltersFromLocation, normalizePlpFilters, readStoredPLPFilters } = await loadAppModule(
+const { applyPlpFiltersFromLocation, normalizePlpFilters } = await loadAppModule(
   new URL("./PLPFilterActions.js", import.meta.url).href,
 );
 
 const defaultFilters = { searchQuery: "", minPrice: "", maxPrice: "", categoryIds: [] };
 
-test("stored filters without a search or categories read back as empty values", () => {
-  localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify({ minPrice: "5" }));
+test("URL filters without a search or categories read back as empty values", () => {
   const appState = { plpFilters: { ...defaultFilters, searchQuery: "old" } };
 
-  readStoredPLPFilters(appState);
+  assert.equal(applyPlpFiltersFromLocation(appState, "?minPrice=5"), true);
 
   assert.deepEqual(appState.plpFilters, { ...defaultFilters, minPrice: "5" });
 });
 
-test("stored categories keep only string ids", () => {
-  localStorage.setItem(
-    FILTER_STORAGE_KEY,
-    JSON.stringify({ searchQuery: "mug", maxPrice: "20", categoryIds: ["c-01", 7, null] }),
-  );
+test("URL categories read back as a list of ids", () => {
   const appState = { plpFilters: defaultFilters };
 
-  readStoredPLPFilters(appState);
+  applyPlpFiltersFromLocation(appState, "?searchQuery=mug&maxPrice=20&categoryIds=c-01");
 
   assert.deepEqual(appState.plpFilters, { ...defaultFilters, searchQuery: "mug", maxPrice: "20", categoryIds: ["c-01"] });
-});
-
-test("no stored value or an unreadable one leaves the filters unchanged", (testContext) => {
-  testContext.mock.method(console, "warn", () => {});
-  const appState = { plpFilters: { ...defaultFilters, searchQuery: "keep" } };
-
-  localStorage.removeItem(FILTER_STORAGE_KEY);
-  readStoredPLPFilters(appState);
-  assert.equal(appState.plpFilters.searchQuery, "keep");
-
-  localStorage.setItem(FILTER_STORAGE_KEY, "{broken");
-  readStoredPLPFilters(appState);
-  assert.equal(appState.plpFilters.searchQuery, "keep");
 });
 
 test("normalizing filters with no categories or search gives empty values", () => {

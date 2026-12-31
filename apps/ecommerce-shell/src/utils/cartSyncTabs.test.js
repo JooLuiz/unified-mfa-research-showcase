@@ -1,7 +1,8 @@
 /**
- * Verifies carts pushed from another tab and a logout noticed from shared storage.
- * Role: Locks the cart left in this tab after a remote notice or a removed auth token.
- * Not in this file: Opening the live connection.
+ * Verifies the cart this tab keeps around a guest merge, a scheduled save, and an ended session.
+ * Role: Locks the cart left in this tab after the tab sync starts, a guest cart merges, and the session ends.
+ * Not in this file: Opening the live connection, or a logout in another tab (each branch delivers it
+ *   differently; e2e IR-CART-07 covers the outcome).
  * Key dependencies: node:test; src/utils/cartSync.js; test/support/createRecordingTransport.js; test/support/installBrowserGlobals.js.
  * See also: src/utils/cartSync.js.
  */
@@ -27,7 +28,6 @@ const {
   scheduleCartPersist,
   startCartTabSync,
 } = await import("./cartSync.js");
-const { AUTH_TOKEN_STORAGE_KEY } = await import("./constants.js");
 
 let activeCartChannel = null;
 
@@ -55,21 +55,7 @@ function createSignedInCart() {
   };
 }
 
-/**
- * Dispatches a storage event the cart tab listener can read.
- *
- * @param {string | null} key - Storage key that changed.
- * @param {string | null} newValue - Replacement value.
- * @returns {void}
- */
-function dispatchStorage(key, newValue) {
-  const storageEvent = new Event("storage");
-  storageEvent.key = key;
-  storageEvent.newValue = newValue;
-  window.dispatchEvent(storageEvent);
-}
-
-test("a remote cart notice and a removed auth token leave this tab signed out", async () => {
+test("a guest merge, a scheduled save, and an ended session leave the expected cart", async () => {
   const appState = createSignedInCart();
   const transport = createRecordingTransport({
     requestReplies: [
@@ -86,17 +72,10 @@ test("a remote cart notice and a removed auth token leave this tab signed out", 
   });
 
   startCartTabSync(appState);
-  dispatchStorage("other-key", null);
   assert.equal(appState.authToken, "token-01");
-  dispatchStorage(AUTH_TOKEN_STORAGE_KEY, "still-signed-in");
   assert.equal(appState.cartItems[0].productId, "mug");
-  dispatchStorage(AUTH_TOKEN_STORAGE_KEY, null);
-  assert.equal(appState.authToken, null);
-  assert.deepEqual(appState.cartItems, []);
-  dispatchStorage(AUTH_TOKEN_STORAGE_KEY, null);
-  assert.equal(appState.currentUser, null);
   startCartTabSync(appState);
-  assert.equal(appState.currentUser, null);
+  assert.equal(appState.cartItems[0].productId, "mug");
 
   const merging = createSignedInCart();
   merging.cartItems = [{ productId: "guest", quantity: 1 }];

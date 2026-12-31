@@ -2,7 +2,7 @@
  * Verifies the social login page redirects a signed-in member and mounts the form otherwise.
  * Role: Locks the login redirect and the login section a visitor sees.
  * Not in this file: Credential checks inside the login remote.
- * Key dependencies: node:test; src/pages/authenticationPages.js; test/support/createPageDocument.js.
+ * Key dependencies: node:test; src/pages/authenticationPages.js; src/utils/authActions.js; test/support/createPageDocument.js.
  * See also: src/pages/authenticationPages.js.
  */
 
@@ -17,15 +17,17 @@ import {
   resetLocation,
 } from "../../../../test/support/createPageDocument.js";
 import { loadAppModule } from "../../../../test/support/loadAppModule.js";
-import { POST_LOGIN_REDIRECT_STORAGE_KEY } from "../utils/constants.js";
 
 const { createPageRoot } = await installPageDocument();
 const { renderLoginPage } = await loadAppModule(
   new URL("./authenticationPages.js", import.meta.url).href,
 );
+const { rememberPostLoginRedirect } = await loadAppModule(
+  new URL("../utils/authActions.js", import.meta.url).href,
+);
 
 queueTest("sends a signed-in member to the remembered path", async () => {
-  sessionStorage.setItem(POST_LOGIN_REDIRECT_STORAGE_KEY, "/posts");
+  rememberPostLoginRedirect("/posts");
   resetLocation("/login");
   await renderLoginPage(
     { authToken: "token-01", currentUser: { id: "user-01", username: "ada" } },

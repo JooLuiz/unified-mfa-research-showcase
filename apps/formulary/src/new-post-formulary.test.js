@@ -1,7 +1,8 @@
 /**
  * Verifies the new-post iframe host builds a post url, sizes the iframe, and clears itself on cleanup.
- * Role: Locks the iframe markup and the submit callback both comparison branches give a member.
- * Not in this file: How the iframe page delivers its messages to the host.
+ * Role: Locks the iframe markup and cleanup every comparison branch gives a member.
+ * Not in this file: How the iframe page delivers its messages to the host, or how the submitted post reaches
+ *   the shell (each branch routes it differently; e2e IR-IFRAME-02 covers the outcome).
  * Key dependencies: node:test; src/new-post-formulary.js; test/support/createRecordingTransport.js.
  * See also: src/new-post-formulary.js; src/faq-formulary.test.js.
  */
@@ -146,19 +147,7 @@ test("a resize before the iframe is on the page changes nothing", () => {
   unmount();
 });
 
-test("a submitted post reaches onFormSubmitted, and is ignored without one", () => {
-  const submitted = [];
-  const withCallback = createPostContainer();
-  const callbackTransport = createRecordingTransport();
-  const unmountWithCallback = mountNewPostFormulary(
-    withCallback.container,
-    { onFormSubmitted: (payload) => submitted.push(payload) },
-    callbackTransport,
-  );
-  deliverBridgeMessage(callbackTransport, "post-submitted", { content: "Hello" });
-  assert.deepEqual(submitted, [{ content: "Hello" }]);
-  unmountWithCallback();
-
+test("a submitted post without a host callback does not throw", () => {
   const withoutCallback = createPostContainer();
   const silentTransport = createRecordingTransport();
   const unmountWithoutCallback = mountNewPostFormulary(withoutCallback.container, {}, silentTransport);
