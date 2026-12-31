@@ -11,7 +11,7 @@ This repo compares the same system with and without Event Mesh. Folder layout is
 - Put the difference in the transport module (HTTP, CustomEvent, `postMessage`, or Event Mesh), not in a different directory.
 - When you add a folder or package on one comparison branch, add the same path on the other in the same change, or state in the module why that path is transport-only.
 - Prefer shared contracts in `packages/` and a branch-specific adapter next to them.
-- Do not add an `event-mesh` dependency on `main`.
+- Do not add an `@event-mesh/core` dependency on `main`.
 
 Both branches use `apps/mock-data-service/src/domain/orderProcessing.js`. `main` calls it from `src/routes/`. The mesh branch calls it from `src/routes/` and from `src/inbound/`.
 
