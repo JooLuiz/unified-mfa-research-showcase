@@ -14,7 +14,7 @@ import "./styles.css";
  * Mounts a product card into a host container.
  *
  * @param {HTMLElement} containerElement - Host-owned mount element.
- * @param {{ product?: object, productId?: string, apiBaseUrl?: string, defaultQuantity?: number, actionLabel?: string, actionIntent?: "add-to-cart" | "open-product", hideQuantity?: boolean, variant?: string, transport?: object, onProductClick?: (productId: string) => void, onAddToCart?: (item: object) => void }} props - Card data, optional callbacks, and the shell transport the card publishes intents on.
+ * @param {{ product?: object, productId?: string, apiBaseUrl?: string, defaultQuantity?: number, actionLabel?: string, actionIntent?: "add-to-cart" | "open-product", hideQuantity?: boolean, variant?: string, transport?: object }} props - Card data and the shell transport the card publishes intents on.
  * @returns {() => void} Cleanup that unmounts the Vue app.
  */
 export function mountProductCard(containerElement, props) {
@@ -28,8 +28,6 @@ export function mountProductCard(containerElement, props) {
     hideQuantity: props.hideQuantity,
     variant: props.variant,
     transport: props.transport,
-    onProductClick: props.onProductClick,
-    onAddToCart: props.onAddToCart,
   });
   productCardApp.mount(containerElement);
 

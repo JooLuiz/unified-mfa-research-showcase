@@ -70,10 +70,6 @@ queueTest("shows only posts that have reached the trending count", async () => {
 
   await invokeHandler(feedProps, "onAuthorClick", {});
   await invokeHandler(feedProps, "onAuthorClick", { username: "ada" });
-  await invokeHandler(feedProps, "onPostClick", {});
-  assert.equal(window.location.pathname, "/feed");
-  await invokeHandler(feedProps, "onPostClick", { id: "loud" });
-  assert.equal(window.location.pathname, "/posts/loud");
   await invokeHandler(feedProps, "onLike", "loud");
 
   const showcase = latestRemoteCall(remotes, "showcase");

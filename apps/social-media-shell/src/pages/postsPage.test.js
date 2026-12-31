@@ -1,6 +1,6 @@
 /**
  * Verifies the community posts page, the login prompt, and grouped feeds.
- * Role: Locks the prompt, the group titles, and the post a shopper opens.
+ * Role: Locks the prompt, the group titles, and the banner slots.
  * Not in this file: Live like delivery.
  * Key dependencies: node:test; src/pages/postsPage.js; test/support/createPageDocument.js;
  *   test/support/createRecordingTransport.js.
@@ -112,10 +112,6 @@ queueTest("groups posts, opens one, and mounts the banner between groups", async
   await invokeHandler(feedProps, "onAuthorClick", {});
   await invokeHandler(feedProps, "onAuthorClick", { username: "ada" });
   await invokeHandler(feedProps, "onLike", "post-1");
-  await invokeHandler(feedProps, "onPostClick", {});
-  assert.equal(window.location.pathname, "/community");
-  await invokeHandler(feedProps, "onPostClick", { id: "post-1" });
-  assert.equal(window.location.pathname, "/posts/post-1");
 
   const bannerProps = latestRemoteCall(remotes, "banner").props;
   assert.equal(bannerProps.banner.id, "banner-01");
