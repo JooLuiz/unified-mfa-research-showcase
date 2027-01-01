@@ -2,7 +2,7 @@
  * Handles authenticated order placement requests received through the event-mesh gateway.
  * Role: Adapts orders/requested messages to the placeOrder use case and replies with the outcome.
  * Not in this file: Placement steps (src/domain/placeOrder.js) or mesh ticket validation.
- * Key dependencies: src/domain/placeOrder.js; src/inbound/notificationEvents.js; event-mesh/gateway.
+ * Key dependencies: src/domain/placeOrder.js; src/inbound/notificationEvents.js; @event-mesh/core/gateway.
  * See also: src/server.js.
  *   On main the same use case is called from src/routes/orderRoutes.js (POST /orders).
  */
@@ -49,7 +49,7 @@ async function registerOrderRequestHandler(
   stockEventStream,
   notificationInboxEventStream,
 ) {
-  const gatewayModule = await import("event-mesh/gateway");
+  const gatewayModule = await import("@event-mesh/core/gateway");
   const gateway = gatewayModule.default;
 
   gateway.subscribe(ORDERS_TOPIC, ORDERS_REQUESTED_EVENT, async (incomingMessage) => {

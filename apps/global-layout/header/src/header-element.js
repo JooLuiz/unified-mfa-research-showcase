@@ -2,7 +2,7 @@
  * Registers the shared React header as a custom element.
  * Role: Renders header UI and publishes local mesh navigation/logout requests.
  * Not in this file: Mesh configuration, route matching, or authentication state.
- * Key dependencies: event-mesh/mesh singleton owned by the host shell; @shared/shell-events.
+ * Key dependencies: @event-mesh/core/mesh singleton owned by the host shell; @shared/shell-events.
  * See also: packages/shell-events/src/createShellEvents.js.
  */
 
@@ -10,7 +10,7 @@ import React from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import PrettyIcons from "js-pretty-icons";
-import mesh from "event-mesh/mesh";
+import mesh from "@event-mesh/core/mesh";
 import { createShellEvents } from "@shared/shell-events";
 import "./styles.css";
 

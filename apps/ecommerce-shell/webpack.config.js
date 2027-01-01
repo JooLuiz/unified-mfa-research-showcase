@@ -59,7 +59,7 @@ module.exports = applyE2eCoverage({
       },
       shared: {
         "@shared/server-events": { singleton: true },
-        "event-mesh/mesh": {
+        "@event-mesh/core/mesh": {
           singleton: true,
           requiredVersion: false,
         },

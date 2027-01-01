@@ -27,7 +27,7 @@ const { replyExportCompleted, replyExportFailed } = require("./exportEvents");
  * @sideEffects Subscribes to export request events on the local gateway singleton.
  */
 async function registerExportRequestHandler(jsonStore) {
-  const gatewayModule = await import("event-mesh/gateway");
+  const gatewayModule = await import("@event-mesh/core/gateway");
   const gateway = gatewayModule.default;
 
   gateway.subscribe("exports", "requested", async (incomingMessage) => {

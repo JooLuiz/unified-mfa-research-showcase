@@ -2,12 +2,12 @@
  * Publishes empty-checkout iframe messages over event mesh bridge.
  * Role: Owns resize and go-shopping mesh bridge calls for the checkout empty iframe.
  * Not in this file: Angular template rendering or host-side message listeners.
- * Key dependencies: event-mesh/mesh; @shared/iframe-bridge.
+ * Key dependencies: @event-mesh/core/mesh; @shared/iframe-bridge.
  * See also: src/checkout-empty-page.ts.
  */
 
-import { configureMesh } from "event-mesh/mesh";
-import mesh from "event-mesh/mesh";
+import { configureMesh } from "@event-mesh/core/mesh";
+import mesh from "@event-mesh/core/mesh";
 import { createIframeBridge } from "@shared/iframe-bridge";
 
 const CHECKOUT_EMPTY_FRAME_ID = "checkout-empty";

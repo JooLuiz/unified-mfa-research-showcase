@@ -6,11 +6,11 @@
  *   (see .claude/rules/communication-methods-restrictions-on-mesh-branches.md).
  * Not in this file: Bridge operations (packages/iframe-bridge/src/createIframeBridge.js), iframe DOM
  *   mounting, or mesh configuration (the framed app owns configureMesh).
- * Key dependencies: event-mesh/mesh singleton.
+ * Key dependencies: @event-mesh/core/mesh singleton.
  * See also: src/createPageEvents.js; packages/iframe-bridge/src/createIframeBridge.js.
  */
 
-import mesh from "event-mesh/mesh";
+import mesh from "@event-mesh/core/mesh";
 
 /**
  * Creates the iframe-bridge transport for one framed document.

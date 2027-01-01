@@ -2,12 +2,12 @@
  * Publishes and subscribes to social shell events.
  * Role: Wraps the Event Mesh client and exposes the shell transport.
  * Not in this file: Route rendering or the shell command map (src/events/eventEndpoints.js).
- * Key dependencies: event-mesh/mesh; @shared/server-events; @shared/shell-events; @shared/catalog-events; @shared/account-events; @shared/community-events.
+ * Key dependencies: @event-mesh/core/mesh; @shared/server-events; @shared/shell-events; @shared/catalog-events; @shared/account-events; @shared/community-events.
  * See also: src/main.js; src/events/eventEndpoints.js.
  */
 
-import mesh from "event-mesh/mesh";
-import { configureMesh } from "event-mesh/mesh";
+import mesh from "@event-mesh/core/mesh";
+import { configureMesh } from "@event-mesh/core/mesh";
 import { createAccountEvents } from "@shared/account-events";
 import { createCatalogEvents } from "@shared/catalog-events";
 import { createCommunityEvents } from "@shared/community-events";

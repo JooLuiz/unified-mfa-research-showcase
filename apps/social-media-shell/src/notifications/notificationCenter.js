@@ -3,7 +3,7 @@
  * Role: Delegates toast rendering to the shared mesh-backed notification center, and marks the
  *   originating persisted notification read when its toast is clicked.
  * Not in this file: Business outcome decisions, backend transport, or route-specific UI.
- * Key dependencies: @shared/notifications; @shared/notification-inbox-events; event-mesh/mesh.
+ * Key dependencies: @shared/notifications; @shared/notification-inbox-events; @event-mesh/core/mesh.
  * See also: src/notifications/notificationAdapter.js; src/main.js.
  */
 

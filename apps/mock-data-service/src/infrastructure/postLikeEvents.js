@@ -6,7 +6,7 @@
  *   watching); gatewayAuth.js is what actually gates toggling a like to signed-in users.
  * Not in this file: Post-like persistence or the toggle rule (src/domain/postLikes.js), or the
  *   gateway subscriber that calls into this registry (src/inbound/postLikeHandler.js).
- * Key dependencies: event-mesh/gateway.
+ * Key dependencies: @event-mesh/core/gateway.
  * See also: src/inbound/postLikeHandler.js; src/server.js.
  *   On main this module writes Server-Sent Events; this branch publishes through the gateway.
  *
@@ -87,7 +87,7 @@ function createPostLikeEventStream() {
    * @sideEffects Registers a gateway subscriber. Call after gateway.start().
    */
   async function registerWithGateway() {
-    const gatewayModule = await import("event-mesh/gateway");
+    const gatewayModule = await import("@event-mesh/core/gateway");
     const gateway = gatewayModule.default;
 
     gateway.subscribe(COMMUNITY_LIKES_TOPIC, COMMUNITY_LIKES_WATCHING_EVENT, (incomingMessage) => {
@@ -125,7 +125,7 @@ function createPostLikeEventStream() {
     if (!clientIds || clientIds.size === 0) {
       return;
     }
-    const gatewayModule = await import("event-mesh/gateway");
+    const gatewayModule = await import("@event-mesh/core/gateway");
     const gateway = gatewayModule.default;
     for (const clientId of clientIds) {
       gateway.publish({

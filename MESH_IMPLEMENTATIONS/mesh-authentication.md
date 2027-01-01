@@ -128,7 +128,7 @@ configureMesh({
 
 `fetchConnectionTicket()` lives in each shell's `src/utils/authActions.js` and POSTs to `/api/auth/connection-ticket`.
 
-The linked `event-mesh` client calls `getConnectionTicket` on every initial connection and reconnect, then appends the ticket to the WebSocket URL.
+The `@event-mesh/core` client calls `getConnectionTicket` on every initial connection and reconnect, then appends the ticket to the WebSocket URL.
 
 ## Session lifecycle
 
@@ -148,7 +148,7 @@ The linked `event-mesh` client calls `getConnectionTicket` on every initial conn
 - Tickets are short-lived and single-use; they must not be logged or cached beyond the upgrade.
 - Query-string tickets can appear in proxy access logs — acceptable for local dev; use `wss://` and HttpOnly cookies in production where deployment allows.
 - Never put `userId`, roles, or Bearer tokens in event payloads.
-- Gateway credentials are not forwarded in broker envelopes (see `event-mesh` README).
+- Gateway credentials are not forwarded in broker envelopes (see the `@event-mesh/core` README).
 
 ## Files
 

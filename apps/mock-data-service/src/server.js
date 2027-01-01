@@ -2,7 +2,7 @@
  * Composition root for the mock data service.
  * Role: Wires Express middleware, the JSON store, and every resource router, then starts listening.
  * Not in this file: Route handlers (src/routes/), persistence (src/infrastructure/jsonStore.js), or domain helpers (src/domain/).
- * Key dependencies: JSON data files under apps/mock-data-service/data; event-mesh/gateway on port 3004.
+ * Key dependencies: JSON data files under apps/mock-data-service/data; @event-mesh/core/gateway on port 3004.
  * See also: src/routes/catalogRoutes.js for the product/catalog route group.
  */
 
@@ -68,7 +68,7 @@ app.use(express.json());
  * @sideEffects Opens the gateway websocket listener on port 3004.
  */
 async function configureAndStartEventGateway() {
-  const gatewayModule = await import("event-mesh/gateway");
+  const gatewayModule = await import("@event-mesh/core/gateway");
   const gateway = gatewayModule.default;
   const { configureGateway } = gatewayModule;
   configureGateway({
