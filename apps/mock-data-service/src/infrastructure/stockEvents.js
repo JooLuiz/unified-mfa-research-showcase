@@ -5,7 +5,7 @@
  *   released when that client disconnects.
  * Not in this file: Availability math (src/domain/stock.js) or the reserve/release subscriber
  *   (src/inbound/stockHandler.js).
- * Key dependencies: event-mesh/gateway; src/domain/stock.js for the count pushed when a watcher registers.
+ * Key dependencies: @event-mesh/core/gateway; src/domain/stock.js for the count pushed when a watcher registers.
  * See also: src/inbound/stockHandler.js; src/server.js.
  *   On main this module writes Server-Sent Events; this branch publishes through the gateway.
  */
@@ -122,7 +122,7 @@ function createStockEventStream() {
       if (!availability.ok) {
         return;
       }
-      const gatewayModule = await import("event-mesh/gateway");
+      const gatewayModule = await import("@event-mesh/core/gateway");
       gatewayModule.default.publish({
         topic: STOCK_TOPIC,
         event: STOCK_CHANGED_EVENT,
@@ -144,7 +144,7 @@ function createStockEventStream() {
    *   stock/watching also publishes that product's current available count to the sender.
    */
   async function registerWithGateway(jsonStore) {
-    const gatewayModule = await import("event-mesh/gateway");
+    const gatewayModule = await import("@event-mesh/core/gateway");
     const gateway = gatewayModule.default;
 
     gateway.subscribe(STOCK_TOPIC, STOCK_WATCHING_EVENT, (incomingMessage) => {
@@ -185,7 +185,7 @@ function createStockEventStream() {
     if (!clientIds || clientIds.size === 0) {
       return;
     }
-    const gatewayModule = await import("event-mesh/gateway");
+    const gatewayModule = await import("@event-mesh/core/gateway");
     const gateway = gatewayModule.default;
     for (const clientId of clientIds) {
       gateway.publish({

@@ -21,7 +21,7 @@ const GUEST_CREDENTIAL = Object.freeze({
  * Builds the gateway authenticateConnection callback for connection ticket validation.
  *
  * @param {(ticketValue: string) => { userId: string, roles: string[] } | null} consumeConnectionTicket - Ticket consumer from connectionTickets domain.
- * @returns {import("event-mesh/gateway").AuthenticateConnection} Connection authentication callback.
+ * @returns {import("@event-mesh/core/gateway").AuthenticateConnection} Connection authentication callback.
  */
 function createAuthenticateConnection(consumeConnectionTicket) {
   return async ({ url }) => {
@@ -37,7 +37,7 @@ function createAuthenticateConnection(consumeConnectionTicket) {
 /**
  * Builds the gateway authorizeMessage callback for client-originated publishes.
  *
- * @returns {import("event-mesh/gateway").AuthorizeMessage} Message authorization callback.
+ * @returns {import("@event-mesh/core/gateway").AuthorizeMessage} Message authorization callback.
  */
 function createAuthorizeMessage() {
   return ({ credential, message }) => {

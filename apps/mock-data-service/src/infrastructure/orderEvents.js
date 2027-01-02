@@ -4,7 +4,7 @@
  *   to those clients.
  * Not in this file: Transition rules (src/domain/orderStatus.js) or the status-change subscriber
  *   (src/inbound/orderStatusHandler.js).
- * Key dependencies: event-mesh/gateway.
+ * Key dependencies: @event-mesh/core/gateway.
  * See also: src/inbound/orderStatusHandler.js; src/server.js.
  *   On main this module writes Server-Sent Events; this branch publishes through the gateway.
  */
@@ -76,7 +76,7 @@ function createOrderEventStream() {
    * @sideEffects Registers a gateway subscriber. Call after gateway.start().
    */
   async function registerWithGateway() {
-    const gatewayModule = await import("event-mesh/gateway");
+    const gatewayModule = await import("@event-mesh/core/gateway");
     const gateway = gatewayModule.default;
 
     gateway.subscribe(ORDERS_TOPIC, ORDERS_WATCHING_EVENT, (incomingMessage) => {
@@ -116,7 +116,7 @@ function createOrderEventStream() {
     if (!clientIds || clientIds.size === 0) {
       return;
     }
-    const gatewayModule = await import("event-mesh/gateway");
+    const gatewayModule = await import("@event-mesh/core/gateway");
     const gateway = gatewayModule.default;
     for (const clientId of clientIds) {
       gateway.publish({

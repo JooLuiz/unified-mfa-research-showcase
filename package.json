@@ -64,6 +64,6 @@
     "monocart-reporter": "^2.15.1"
   },
   "dependencies": {
-    "event-mesh": "file:../academic/event-mesh-project/eventmesh"
+    "@event-mesh/core": "^0.1.0"
   }
 }

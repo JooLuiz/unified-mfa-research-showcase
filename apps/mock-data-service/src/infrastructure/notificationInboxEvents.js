@@ -4,7 +4,7 @@
  *   notification-inbox/changed only to them.
  * Not in this file: Inbox persistence or the mark-read subscriber
  *   (src/inbound/notificationInboxHandler.js).
- * Key dependencies: event-mesh/gateway.
+ * Key dependencies: @event-mesh/core/gateway.
  * See also: src/infrastructure/cartEvents.js; src/server.js.
  *   On main this module writes Server-Sent Events; this branch publishes through the gateway.
  */
@@ -89,7 +89,7 @@ function createNotificationInboxEventStream() {
    * @sideEffects Registers a gateway subscriber. Call after gateway.start().
    */
   async function registerWithGateway() {
-    const gatewayModule = await import("event-mesh/gateway");
+    const gatewayModule = await import("@event-mesh/core/gateway");
     const gateway = gatewayModule.default;
 
     gateway.subscribe(NOTIFICATION_INBOX_TOPIC, NOTIFICATION_INBOX_WATCHING_EVENT, (incomingMessage) => {
@@ -130,7 +130,7 @@ function createNotificationInboxEventStream() {
     if (!clientIds || clientIds.size === 0) {
       return;
     }
-    const gatewayModule = await import("event-mesh/gateway");
+    const gatewayModule = await import("@event-mesh/core/gateway");
     const gateway = gatewayModule.default;
     for (const clientId of clientIds) {
       gateway.publish({

@@ -2,13 +2,13 @@
  * Publishes and subscribes to ecommerce shell events.
  * Role: Wraps the Event Mesh client and exposes the shell transport.
  * Not in this file: Route rendering, cart mutation, or the shell command map (src/events/eventEndpoints.js).
- * Key dependencies: event-mesh/mesh; @shared/server-events; @shared/shell-events; @shared/catalog-events;
+ * Key dependencies: @event-mesh/core/mesh; @shared/server-events; @shared/shell-events; @shared/catalog-events;
  *   @shared/checkout-events; @shared/account-events.
  * See also: src/main.js; src/events/eventEndpoints.js.
  */
 
-import mesh from "event-mesh/mesh";
-import { configureMesh } from "event-mesh/mesh";
+import mesh from "@event-mesh/core/mesh";
+import { configureMesh } from "@event-mesh/core/mesh";
 import { createAccountEvents } from "@shared/account-events";
 import {
   CART_CHANGED_EVENT,

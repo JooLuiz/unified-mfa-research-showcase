@@ -2,13 +2,13 @@
  * Login form remote for shell-owned auth session handoff.
  * Role: Sends the login read, writes host-injected auth storage keys, then publishes auth.session-changed and navigation.path-requested. A required-role mismatch raises a local access-denied toast and leaves storage unchanged.
  * Not in this file: Mesh configuration (host owns configureMesh), welcome toasts (shell onAuthSessionChanged), or which channel carries the login (@shared/server-events).
- * Key dependencies: event-mesh/mesh singleton; @shared/shell-events; @shared/notifications; @shared/session-events requestLogin; @shared/server-events createServerEvents.
+ * Key dependencies: @event-mesh/core/mesh singleton; @shared/shell-events; @shared/notifications; @shared/session-events requestLogin; @shared/server-events createServerEvents.
  * See also: MESH_IMPLEMENTATIONS/remote-intents.md.
  */
 
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
-import mesh from "event-mesh/mesh";
+import mesh from "@event-mesh/core/mesh";
 import { createShellEvents } from "@shared/shell-events";
 import { createNotificationAdapter } from "@shared/notifications";
 import { requestLogin } from "@shared/session-events";

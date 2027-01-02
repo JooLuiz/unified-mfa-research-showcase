@@ -7,7 +7,7 @@
  *   other tabs that share that browser's auth record sign out too.
  * Not in this file: The revocation write (src/domain/sessionRevocation.js) or the client
  *   announce (packages/session-events/src/createSessionSession.js).
- * Key dependencies: event-mesh/gateway; sessionRevocations.json via jsonStore.
+ * Key dependencies: @event-mesh/core/gateway; sessionRevocations.json via jsonStore.
  * See also: src/routes/sessionRoutes.js.
  *   On main this concern is served over Server-Sent Events; this branch publishes through the
  *   gateway. The live sign-out stays an untargeted broadcast. A reconnect assigns a new client
@@ -120,10 +120,10 @@ function createSessionEventStream() {
    *
    * @param {{ readJsonFileWithDefault: (fileName: string, defaultValue: unknown) => Promise<unknown> }} jsonStore - JSON file store bound to the data directory.
    * @returns {Promise<void>}
-   * @sideEffects Caches event-mesh/gateway and registers both subscribers. Call after gateway.start().
+   * @sideEffects Caches @event-mesh/core/gateway and registers both subscribers. Call after gateway.start().
    */
   async function registerWithGateway(jsonStore) {
-    const gatewayModule = await import("event-mesh/gateway");
+    const gatewayModule = await import("@event-mesh/core/gateway");
     gateway = gatewayModule.default;
 
     gateway.subscribe(SESSION_TOPIC, SESSION_WATCHING_EVENT, (incomingMessage) => {
