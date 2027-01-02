@@ -4,7 +4,7 @@
  *   replies accepted or rejected, and adds the admin live-table broadcast.
  * Not in this file: Status-change steps (src/domain/changeOrderStatus.js) or the watcher
  *   registry (src/infrastructure/orderEvents.js).
- * Key dependencies: src/domain/changeOrderStatus.js; src/domain/useCaseCodes.js; event-mesh/gateway.
+ * Key dependencies: src/domain/changeOrderStatus.js; src/domain/useCaseCodes.js; @event-mesh/core/gateway.
  * See also: src/server.js; src/inbound/cartUpsertHandler.js (same reply shape).
  *   On main the same use case is called from src/routes/orderStatusRoutes.js.
  */
@@ -48,7 +48,7 @@ async function registerOrderStatusHandler(
   stockEventStream,
   notificationInboxEventStream,
 ) {
-  const gatewayModule = await import("event-mesh/gateway");
+  const gatewayModule = await import("@event-mesh/core/gateway");
   const gateway = gatewayModule.default;
 
   // Fans the use case's status broadcast out to the customer's watchers and every admin client.

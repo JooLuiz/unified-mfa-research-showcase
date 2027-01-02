@@ -4,7 +4,7 @@
  *   or rejected, and fans the likes broadcast out to post watchers and admin clients.
  * Not in this file: Toggle steps (src/domain/togglePostLike.js) or the per-post watcher
  *   registry (src/infrastructure/postLikeEvents.js).
- * Key dependencies: src/domain/togglePostLike.js; src/domain/useCaseCodes.js; event-mesh/gateway.
+ * Key dependencies: src/domain/togglePostLike.js; src/domain/useCaseCodes.js; @event-mesh/core/gateway.
  * See also: src/server.js; src/inbound/cartUpsertHandler.js (same reply shape).
  *   On main the same use case is called from src/routes/postLikeRoutes.js.
  */
@@ -46,7 +46,7 @@ async function registerPostLikeHandler(
   adminEventStream,
   notificationInboxEventStream,
 ) {
-  const gatewayModule = await import("event-mesh/gateway");
+  const gatewayModule = await import("@event-mesh/core/gateway");
   const gateway = gatewayModule.default;
 
   // Fans the use case's likes broadcast out to that post's watchers and every admin client.

@@ -7,7 +7,7 @@
  * Not in this file: Post persistence or the create rule (src/routes/postRoutes.js), or the
  *   per-post like-watcher registry (src/infrastructure/postLikeEvents.js), which is keyed
  *   by post id instead of a single flat client set since a new post isn't scoped to one post.
- * Key dependencies: event-mesh/gateway.
+ * Key dependencies: @event-mesh/core/gateway.
  * See also: src/server.js; src/infrastructure/adminEvents.js (same flat-registry shape).
  *   Mesh-only. On main, src/routes/postRoutes.js broadcasts post-created through adminEventStream and postLikeEventStream; there is no separate registry.
  */
@@ -43,7 +43,7 @@ function createCommunityPostEventStream() {
    * @sideEffects Registers a gateway subscriber. Call after gateway.start().
    */
   async function registerWithGateway() {
-    const gatewayModule = await import("event-mesh/gateway");
+    const gatewayModule = await import("@event-mesh/core/gateway");
     const gateway = gatewayModule.default;
 
     gateway.subscribe(COMMUNITY_POSTS_TOPIC, COMMUNITY_POSTS_WATCHING_EVENT, (incomingMessage) => {
@@ -73,7 +73,7 @@ function createCommunityPostEventStream() {
    * @sideEffects Publishes through the event-mesh gateway.
    */
   async function publishToSocialClients(payload) {
-    const gatewayModule = await import("event-mesh/gateway");
+    const gatewayModule = await import("@event-mesh/core/gateway");
     const gateway = gatewayModule.default;
 
     for (const clientId of socialClientIds) {

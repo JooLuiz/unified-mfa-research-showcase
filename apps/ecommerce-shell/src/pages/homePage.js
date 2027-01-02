@@ -9,7 +9,7 @@
 import { MOCK_API_BASE_URL, FORMULARY_REMOTE_BASE_URL } from "../utils/constants";
 import { persistFaqAnswerToApi } from "../commands/faqCommands";
 import { publishRenderRequested, shellTransport } from "../events/eventBus";
-import mesh from "event-mesh/mesh";
+import mesh from "@event-mesh/core/mesh";
 import {
   createIframeBridge,
   createIframeChannel,

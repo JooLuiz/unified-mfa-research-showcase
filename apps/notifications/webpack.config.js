@@ -62,7 +62,7 @@ module.exports = applyE2eCoverage({
         "@shared/notification-inbox-events": {
           singleton: true,
         },
-        "event-mesh/mesh": {
+        "@event-mesh/core/mesh": {
           singleton: true,
           requiredVersion: false,
         },

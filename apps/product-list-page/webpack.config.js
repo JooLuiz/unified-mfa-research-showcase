@@ -62,7 +62,7 @@ module.exports = applyE2eCoverage({
           singleton: true,
           requiredVersion: "^18.3.1",
         },
-        "event-mesh/mesh": {
+        "@event-mesh/core/mesh": {
           singleton: true,
           requiredVersion: false,
         },

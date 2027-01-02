@@ -3,7 +3,7 @@
  * Role: Tracks admin WebSocket client ids announced via admin/watching and publishes
  *   order_created, post_created, and post_likes_changed only to those clients.
  * Not in this file: Order, post, or like persistence, toast copy, or gateway authentication.
- * Key dependencies: event-mesh/gateway.
+ * Key dependencies: @event-mesh/core/gateway.
  * See also: src/inbound/orderRequestHandler.js; src/inbound/postLikeHandler.js;
  *   src/routes/postRoutes.js; src/server.js.
  *   On main this module writes Server-Sent Events; this branch publishes through the gateway.
@@ -39,7 +39,7 @@ function createAdminEventStream() {
    * @sideEffects Registers a gateway subscriber. Call after gateway.start().
    */
   async function registerWithGateway() {
-    const gatewayModule = await import("event-mesh/gateway");
+    const gatewayModule = await import("@event-mesh/core/gateway");
     const gateway = gatewayModule.default;
 
     gateway.subscribe(ADMIN_TOPIC, ADMIN_WATCHING_EVENT, (incomingMessage) => {
@@ -73,7 +73,7 @@ function createAdminEventStream() {
    * @sideEffects Publishes through the event-mesh gateway.
    */
   async function publishToAdminClients(eventType, payload) {
-    const gatewayModule = await import("event-mesh/gateway");
+    const gatewayModule = await import("@event-mesh/core/gateway");
     const gateway = gatewayModule.default;
 
     for (const clientId of adminClientIds) {

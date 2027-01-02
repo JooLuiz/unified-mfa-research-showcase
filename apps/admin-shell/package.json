@@ -23,6 +23,6 @@
     "@shared/session-events": "*",
     "@shared/notification-inbox-events": "*",
     "@shared/server-events": "*",
-    "event-mesh": "*"
+    "@event-mesh/core": "^0.1.0"
   }
 }

@@ -5,7 +5,7 @@
  * Not in this file: Read and broadcast steps (src/domain/markNotificationRead.js), the GET list
  *   route (src/routes/notificationInboxRoutes.js), or the watcher registry
  *   (src/infrastructure/notificationInboxEvents.js).
- * Key dependencies: src/domain/markNotificationRead.js; event-mesh/gateway.
+ * Key dependencies: src/domain/markNotificationRead.js; @event-mesh/core/gateway.
  * See also: src/server.js; src/inbound/cartUpsertHandler.js (same reply shape).
  *   On main the same use cases are called from src/routes/notificationInboxRoutes.js (PUT routes).
  */
@@ -33,7 +33,7 @@ const NOTIFICATION_INBOX_READ_ALL_REJECTED_EVENT = "read-all-rejected";
  * @sideEffects Subscribes to notification-inbox command events on the local gateway singleton.
  */
 async function registerNotificationInboxHandler(jsonStore, notificationInboxEventStream) {
-  const gatewayModule = await import("event-mesh/gateway");
+  const gatewayModule = await import("@event-mesh/core/gateway");
   const gateway = gatewayModule.default;
 
   /**
