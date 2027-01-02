@@ -14,7 +14,7 @@
     "@shared/notification-inbox-events": "*",
     "@shared/server-events": "*",
     "@shared/shell-events": "*",
-    "event-mesh": "*"
+    "@event-mesh/core": "^0.1.0"
   },
   "devDependencies": {
     "@babel/core": "^7.26.9",
