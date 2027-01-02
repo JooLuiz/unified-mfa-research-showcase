@@ -3,7 +3,7 @@
  * Role: Adapts cart-sync/upsert messages to the saveCart use case and rejects invalid saves.
  * Not in this file: Save, broadcast, and guest-hold release steps (src/domain/saveCart.js), HTTP
  *   cart reads, or the watcher registry (src/infrastructure/cartEvents.js).
- * Key dependencies: src/domain/saveCart.js; event-mesh/gateway.
+ * Key dependencies: src/domain/saveCart.js; @event-mesh/core/gateway.
  * See also: src/server.js; src/inbound/orderRequestHandler.js.
  *   On main the same use case is called from src/routes/cartRoutes.js (PUT /cart).
  */
@@ -27,7 +27,7 @@ const CART_UPSERT_REJECTED_EVENT = "upsert-rejected";
  * @sideEffects Subscribes to cart upsert events on the local gateway singleton.
  */
 async function registerCartUpsertHandler(jsonStore, cartEventStream, stockEventStream) {
-  const gatewayModule = await import("event-mesh/gateway");
+  const gatewayModule = await import("@event-mesh/core/gateway");
   const gateway = gatewayModule.default;
 
   gateway.subscribe(CART_SYNC_TOPIC, CART_UPSERT_EVENT, async (incomingMessage) => {

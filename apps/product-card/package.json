@@ -12,7 +12,7 @@
     "@shared/catalog-events": "*",
     "@shared/stock-events": "*",
     "@shared/server-events": "*",
-    "event-mesh": "*"
+    "@event-mesh/core": "^0.1.0"
   },
   "devDependencies": {
     "css-loader": "^7.1.2",

@@ -2,11 +2,11 @@
  * Mounts the empty-checkout iframe and synchronizes its height with the host page.
  * Role: Provides the checkout remote's isolated empty-cart view and publishes path-requested on go-shopping.
  * Not in this file: The child page UI and its Angular bootstrap.
- * Key dependencies: checkout-empty.html; @shared/iframe-bridge; @shared/shell-events; event-mesh/mesh.
+ * Key dependencies: checkout-empty.html; @shared/iframe-bridge; @shared/shell-events; @event-mesh/core/mesh.
  * See also: src/checkout-empty-page.ts; MESH_IMPLEMENTATIONS/remote-intents.md.
  */
 
-import mesh from "event-mesh/mesh";
+import mesh from "@event-mesh/core/mesh";
 import {
   createIframeBridge,
   createIframeChannel,

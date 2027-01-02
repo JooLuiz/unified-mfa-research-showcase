@@ -4,7 +4,7 @@
  *   reserveStock / setStockReservation use cases, and replies accepted or rejected.
  * Not in this file: Reservation steps and the availability broadcast (src/domain/reserveStock.js)
  *   or the watcher registry (src/infrastructure/stockEvents.js).
- * Key dependencies: src/domain/reserveStock.js; src/domain/useCaseCodes.js; event-mesh/gateway.
+ * Key dependencies: src/domain/reserveStock.js; src/domain/useCaseCodes.js; @event-mesh/core/gateway.
  * See also: src/server.js; src/inbound/cartUpsertHandler.js (same requestId reply shape).
  *   On main the same use cases are called from src/routes/stockRoutes.js.
  */
@@ -53,7 +53,7 @@ function resolveStockHolder(incomingMessage) {
  * @sideEffects Subscribes to stock request events on the local gateway singleton.
  */
 async function registerStockHandler(jsonStore, stockEventStream) {
-  const gatewayModule = await import("event-mesh/gateway");
+  const gatewayModule = await import("@event-mesh/core/gateway");
   const gateway = gatewayModule.default;
 
   /**

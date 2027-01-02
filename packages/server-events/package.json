@@ -12,7 +12,7 @@
     "@shared/iframe-bridge": "*"
   },
   "peerDependencies": {
-    "event-mesh": "*"
+    "@event-mesh/core": "^0.1.0"
   },
   "scripts": {
     "build": "node -e \"process.stdout.write('server-events build not required\\n')\"",

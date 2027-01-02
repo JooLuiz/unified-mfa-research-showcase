@@ -3,7 +3,7 @@
  * Role: Subscribes once per request row, checks the connection's audience and revocation, runs the
  *   domain use case, and replies to the sending tab only.
  * Not in this file: Which requests exist or how each result is shaped (src/inbound/serverRequestTable.js).
- * Key dependencies: event-mesh/gateway; src/domain/sessionRevocation.js.
+ * Key dependencies: @event-mesh/core/gateway; src/domain/sessionRevocation.js.
  * See also: packages/server-events/src/openEventConnection.js (routes each reply by requestId).
  *   Mesh-only. On main the browser sends these as HTTP requests to src/routes/.
  *   A ticketed connection keeps its credential after "sign out everywhere", so user rows re-check
@@ -81,7 +81,7 @@ async function runRequest(jsonStore, streams, entry, incomingMessage) {
  * @sideEffects Subscribes to the gateway and replies to each request's sender.
  */
 async function registerServerRequestHandler(jsonStore, streams) {
-  const gatewayModule = await import("event-mesh/gateway");
+  const gatewayModule = await import("@event-mesh/core/gateway");
   const gateway = gatewayModule.default;
 
   Object.entries(SERVER_REQUESTS).forEach(([requestKey, entry]) => {

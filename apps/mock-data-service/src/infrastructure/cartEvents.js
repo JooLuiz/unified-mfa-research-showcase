@@ -2,7 +2,7 @@
  * Publishes saved-cart changes to the Event Mesh clients watching that user.
  * Role: Tracks cart-sync/watching client ids per user and publishes cart-sync/changed only to them.
  * Not in this file: Cart persistence or the upsert subscriber (src/inbound/cartUpsertHandler.js).
- * Key dependencies: event-mesh/gateway.
+ * Key dependencies: @event-mesh/core/gateway.
  * See also: src/inbound/orderRequestHandler.js; src/server.js.
  *   On main this module writes Server-Sent Events; this branch publishes through the gateway.
  */
@@ -74,7 +74,7 @@ function createCartEventStream() {
    * @sideEffects Registers a gateway subscriber. Call after gateway.start().
    */
   async function registerWithGateway() {
-    const gatewayModule = await import("event-mesh/gateway");
+    const gatewayModule = await import("@event-mesh/core/gateway");
     const gateway = gatewayModule.default;
 
     gateway.subscribe(CART_SYNC_TOPIC, CART_WATCHING_EVENT, (incomingMessage) => {
@@ -112,7 +112,7 @@ function createCartEventStream() {
     if (!clientIds || clientIds.size === 0) {
       return;
     }
-    const gatewayModule = await import("event-mesh/gateway");
+    const gatewayModule = await import("@event-mesh/core/gateway");
     const gateway = gatewayModule.default;
     for (const clientId of clientIds) {
       gateway.publish({

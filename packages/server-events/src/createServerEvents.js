@@ -2,7 +2,7 @@
  * Gateway adapter that satisfies the shared event interface.
  * Role: Routes publish, subscribe, and request through the endpoint maps and the injected client.
  * Not in this file: Alias resolution and reply waiting (src/openEventConnection.js).
- * Key dependencies: src/eventEndpoints.js; src/openEventConnection.js; event-mesh/mesh.
+ * Key dependencies: src/eventEndpoints.js; src/openEventConnection.js; @event-mesh/core/mesh.
  * See also: apps/ecommerce-shell/src/events/eventBus.js.
  *   On main this adapter sends HTTP requests and opens EventSource streams; this branch publishes
  *   every request as a gateway command. getApiBaseUrl is accepted so callers match main; it is
@@ -10,13 +10,13 @@
  *   MFEs call this without `client` and get the shared mesh singleton; shells pass it explicitly.
  */
 
-import mesh from "event-mesh/mesh";
+import mesh from "@event-mesh/core/mesh";
 import { createSharedEndpoints } from "./eventEndpoints.js";
 import { requestReply, subscribeToEventConnection } from "./openEventConnection.js";
 
 /**
  * @param {{ client?: { publish: Function, subscribe: Function, whenConnected: Function }, getApiBaseUrl: () => string, getAuthToken?: () => string, getStockSessionId?: () => string, endpoints?: { requests?: object, connections?: object } }} serverInput
- *   `client` defaults to the event-mesh/mesh singleton. `getApiBaseUrl` and `getStockSessionId`
+ *   `client` defaults to the @event-mesh/core/mesh singleton. `getApiBaseUrl` and `getStockSessionId`
  *   are accepted so callers match main; they are unused here (the gateway assigns the stock watch
  *   streamId). `getAuthToken` only decides whether a signed-in-only request is sent at all.
  * @returns {{ publish: Function, subscribe: Function, request: Function, whenConnected: Function }}

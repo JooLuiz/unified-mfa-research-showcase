@@ -2,12 +2,12 @@
  * Publishes formulary iframe messages over the event mesh bridge.
  * Role: Owns resize and form-submitted mesh bridge calls for the FAQ and new-post iframe.
  * Not in this file: Form rendering or host-side message listeners.
- * Key dependencies: event-mesh/mesh; @shared/iframe-bridge.
+ * Key dependencies: @event-mesh/core/mesh; @shared/iframe-bridge.
  * See also: public/faq-formulary.html; src/mountAgnosticFormulary.js.
  */
 
-import { configureMesh } from "event-mesh/mesh";
-import mesh from "event-mesh/mesh";
+import { configureMesh } from "@event-mesh/core/mesh";
+import mesh from "@event-mesh/core/mesh";
 import {
   FAQ_SUBMITTED_EVENT,
   POST_SUBMITTED_EVENT,

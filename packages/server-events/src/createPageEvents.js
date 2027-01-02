@@ -7,11 +7,11 @@
  *   name those window events; the mesh shells need neither.
  * Not in this file: Gateway requests (src/createServerEvents.js), mesh configuration (the shell
  *   owns configureMesh), or iframe messages (src/createFrameMessageEvents.js).
- * Key dependencies: event-mesh/mesh singleton.
+ * Key dependencies: @event-mesh/core/mesh singleton.
  * See also: src/composeShellEvents.js; apps/ecommerce-shell/src/events/eventBus.js.
  */
 
-import mesh from "event-mesh/mesh";
+import mesh from "@event-mesh/core/mesh";
 
 /**
  * Creates the in-page transport for one shell or remote.

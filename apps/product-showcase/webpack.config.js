@@ -57,7 +57,7 @@ module.exports = applyE2eCoverage({
         "@angular/platform-browser": { singleton: true },
         rxjs: { singleton: true },
         "zone.js": { singleton: true },
-        "event-mesh/mesh": {
+        "@event-mesh/core/mesh": {
           singleton: true,
           requiredVersion: false,
         },
